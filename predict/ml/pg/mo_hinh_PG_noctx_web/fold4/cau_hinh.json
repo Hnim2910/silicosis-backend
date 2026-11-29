@@ -1,0 +1,35 @@
+{
+ "fold": 4,
+ "cau_hinh": 27,
+ "cfg": {
+  "dim": 128,
+  "so_lop": 3,
+  "dropout": 0.3,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "p_modality_dropout": 0.2
+ },
+ "epoch": 5,
+ "kien_truc": {
+  "d_img": 128,
+  "n_img": 6,
+  "clin_dims": [
+   15,
+   88,
+   4,
+   92,
+   3,
+   59,
+   5
+  ],
+  "dim": 128,
+  "so_lop": 3,
+  "dropout": 0.3,
+  "arch": "gt"
+ },
+ "noi_bo": {
+  "epoch_tot": 5,
+  "epoch_da_chon": 5,
+  "diem_val": 0.7215300637289294
+ }
+}

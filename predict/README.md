@@ -1,19 +1,18 @@
-# Service dự đoán (thử nghiệm) — mô hình PG, nhãn `ketqua`
+# Service chẩn đoán (thử nghiệm) — mô hình PG-noctx, nhãn `ketqua`
 
-Service FastAPI nội bộ. Backend Spring gọi nó để sàng lọc bụi phổi silic từ **thông tin lâm sàng** (bắt buộc có tỉnh), có thể kèm **phim X-quang ngực thẳng**.
+Service FastAPI nội bộ. Backend Spring gọi nó để sàng lọc bụi phổi silic từ **thông tin lâm sàng** (không dùng tỉnh), có thể kèm **phim X-quang ngực thẳng**.
 
-> **Công cụ hỗ trợ sàng lọc, không phải chẩn đoán.** Kết quả chỉ là xác suất để tham khảo, không có ngưỡng hay kết luận.
+> **Công cụ hỗ trợ sàng lọc, không thay thế bác sĩ.** Kết quả là xác suất kèm ngưỡng sàng lọc và nhãn "Có nguy cơ" / "Nguy cơ thấp".
 
 Mô hình New Way (`/predict/clinical`, `/predict/clinical-image`) **đã bỏ**: mọi lượt chẩn đoán chỉ dùng PG.
 
 ## Mô hình PG
 
 - Nhãn `ketqua`: phim được đọc là nghi bụi phổi silic.
-- Kiến trúc: Graph Transformer 14 nút, gồm 6 vùng phổi trên ảnh, 6 nhóm lâm sàng, 1 nút tỉnh và 1 nút tổng hợp. Bản khoá ngày 07/11/2026.
+- Kiến trúc: Graph Transformer gồm 6 vùng phổi trên ảnh, 6 nhóm lâm sàng và 1 nút tổng hợp. Bản **noctx**: nút tỉnh bị tắt (`cau_hinh_chung.json` → `bien_the.use_ctx = false`), `tinh` gửi lên bị bỏ qua kèm cảnh báo.
 - Đầu ra là **xác suất đã hiệu chỉnh** (Platt: chỉnh để con số gần với tỉ lệ thật), lấy trung bình 5 mô hình fold × 3 seed.
-- **Chưa có ngưỡng đã duyệt.** Service chỉ trả xác suất. Không trả kết luận dương/âm và không đặt ngưỡng mặc định.
-- Chỉ nhận **5 tỉnh** có trong dữ liệu học. Trường `tinh` là bắt buộc.
-- Mô tả đầy đủ cách gọi, kết quả và bảng mọi trường đầu vào: [ml/pg/MO_TA_API.md](ml/pg/MO_TA_API.md).
+- **Ngưỡng theo nhóm** (`cau_hinh_chung.json` → `nguong`, quy tắc Youden chọn trên dev): có phim **0,1627**, không phim **0,0631**. `bao_nguy_co = xac_suat ≥ nguong`. Service từ chối nạp gói còn dùng tỉnh hoặc thiếu ngưỡng.
+- `ml/pg/MO_TA_API.md` là mô tả của bản cũ (còn tỉnh, chưa có ngưỡng); phần ngưỡng và tỉnh lấy theo README này.
 
 ### Đặt mô hình ở đâu
 
@@ -23,20 +22,21 @@ Gói `ml/pg/` là bản chép nguyên `PAG\xuat_app_pg`. **Không sửa** `du_do
 predict/ml/pg/
 ├── du_doan_pg.py, mo_hinh_pg.py, nghe.py, xu_ly_anh.py, requirements.txt, MO_TA_API.md   (có trong git)
 ├── biovil_t_image_model_proj_size_128.pt   ~110 MB, BioViL-T gốc, chỉ cần khi gửi ảnh   (KHÔNG có trong git)
-└── mo_hinh_PG_web/                         ~23 MB, dữ liệu riêng tư                       (KHÔNG có trong git)
+└── mo_hinh_PG_noctx_web/                   dữ liệu riêng tư                               (KHÔNG có trong git)
     ├── cau_hinh_chung.json
     └── fold0 … fold4/  (seed0-2.pt, ma_hoa_anh.npz, ma_hoa_lam_sang.json, platt.json, cau_hinh.json)
 ```
 
 Trên máy mới, chép các file sau vào đúng chỗ trong sơ đồ trên:
-- `mo_hinh_PG_web/` từ `PAG\cache_v3\mo_hinh_PG_web\`;
+- `mo_hinh_PG_noctx_web/` từ bản xuất PG-noctx của team ML;
 - file BioViL-T từ `Data DGCNN\Pre-train BioViL-T\`.
 
 Phần tách phổi (PSPNet) do `torchxrayvision` tự tải về `~/.torchxrayvision` ở lần đầu. Máy không có mạng thì chép sẵn thư mục đó.
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `PG_DIR` | `ml/pg` | Thư mục gói PG (tương đối tính từ `predict/`, hoặc tuyệt đối). Trọng số nằm ở `<PG_DIR>/mo_hinh_PG_web` |
+| `PG_DIR` | `ml/pg` | Thư mục gói PG (tương đối tính từ `predict/`, hoặc tuyệt đối) |
+| `PG_WEIGHTS` | `mo_hinh_PG_noctx_web` | Thư mục trọng số trong `PG_DIR` |
 | `BIOVIL_PATH` | `ml/pg/biovil_t_image_model_proj_size_128.pt` | File BioViL-T gốc |
 | `PRELOAD_PG_IMAGE` | `true` | `true`: nạp phần xử lý ảnh (PSPNet + BioViL-T + OCR) lúc khởi động. `false`: nạp ở lần gửi ảnh đầu tiên. Nạp lỗi thì PG chỉ lâm sàng vẫn chạy |
 
@@ -53,36 +53,41 @@ Biến cũ `MODEL_PATH`, `THRESHOLD`, `NEW_WAY_DIR`, `PRELOAD_IMAGE_MODEL` khôn
 **`GET /health`** trả `{status, model_loaded, image_model_loaded, device, model_version, model_name}` của PG. Kết quả đúng phải có `"model_loaded": true`; `image_model_loaded` = phần xử lý ảnh đã nạp chưa.
 
 **`GET /schema`** trả các trường sau (Spring dùng để kiểm `lamSang` trước khi lưu; chưa nạp mô hình → 503):
-- `required`: `["tinh"]`;
-- `tinh`: 5 giá trị hợp lệ;
+- `required`: `[]` (không cột nào bắt buộc);
+- `nguong`: `{"co_phim": 0.1627, "khong_phim": 0.0631}`;
 - `kind`: kiểu từng cột, `so` = số, `muc` = danh mục, `chu` = chữ;
 - `levels`: các mức mô hình nhận ra cho cột danh mục;
 - `derived`: các cột mô hình tự tính.
 
 **`POST /predict/pg`** nhận multipart. Service đọc ảnh từ bytes trong bộ nhớ và **không** ghi xuống đĩa.
-- phần `lam_sang`: chuỗi JSON `{tên_cột: giá_trị}`, **bắt buộc có `tinh`**;
+- phần `lam_sang`: chuỗi JSON `{tên_cột: giá_trị}` (không cần `tinh`);
 - phần `file`: ảnh phim ngực thẳng PNG/JPEG. **Tuỳ chọn**: bỏ phần này thì mô hình chỉ dùng lâm sàng.
 
 ```json
-{"tinh":"Thai Nguyen","gioitinh":"Nam","namsinh":1975,"cviec":"cong nhan nghien da","ho":"Co","fvctt":"3,2"}
+{"gioitinh":"Nam","namsinh":1975,"cviec":"cong nhan nghien da","ho":"Co","fvctt":"3,2"}
 ```
 
 Response (số ví dụ):
 
 ```json
-{"nhan":"ketqua","xac_suat":0.31,"xac_suat_theo_fold":[0.29,0.33,0.30,0.32,0.31],"co_anh":true,"tinh":"Thai Nguyen",
+{"nhan":"ketqua","xac_suat":0.31,"xac_suat_theo_fold":[0.29,0.33,0.30,0.32,0.31],"co_anh":true,
+ "nhom":"co_phim","nguong":0.1627,"bao_nguy_co":true,
+ "xac_suat_lam_sang":0.04,"nguong_lam_sang":0.0631,"xac_suat_anh":0.62,
  "chu_y_vung":{"RU":0.2,"RM":0.15,"RL":0.1,"LU":0.25,"LM":0.18,"LL":0.12},
  "qa_anh":{"dao_am":false,"du_phoi":true,"phoi_R":0.18,"phoi_L":0.16,"ti_le_LR":0.9,"cham_mep":false,"ocr":true,"vung_rong":[]},
  "canh_bao":[],"canh_bao_dau_vao":[],"disclaimer":"Kết quả thử nghiệm, không thay thế chẩn đoán của bác sĩ.",
- "experimental":true,"mo_hinh":"PG (...), khoá 07/11/2026","model_name":"PG ketqua: ...","model_version":"454ecf8fd45b"}
+ "experimental":true,"mo_hinh":"PG không dùng tỉnh (...)","model_name":"PG ketqua: ...","model_version":"454ecf8fd45b"}
 ```
 
 Ý nghĩa các khoá:
 - `xac_suat`: xác suất `ketqua` = 1, từ 0 đến 1.
+- `nhom`: `co_phim` khi gửi ảnh, `khong_phim` khi không. `nguong`: ngưỡng của nhóm đó. `bao_nguy_co`: `true` = "Có nguy cơ".
+- `xac_suat_lam_sang`, `nguong_lam_sang`: chỉ khi gửi ảnh (không ảnh thì `null`). Điểm của cùng mô hình chạy không kèm ảnh, bằng đúng `xac_suat` của lượt chỉ lâm sàng với cùng thông tin; ngưỡng là ngưỡng nhóm `khong_phim`.
+- `xac_suat_anh`: chỉ khi gửi ảnh, **thử nghiệm**. Cùng mô hình chạy với ảnh và bỏ trống toàn bộ lâm sàng. Mô hình chưa học kiểu đầu vào này: không có ngưỡng, chưa kiểm chứng. Ảnh chỉ xử lý một lần; hai điểm phụ dùng lại đặc trưng ảnh, thêm khoảng 0,2 giây.
 - `xac_suat_theo_fold`: 5 xác suất của 5 mô hình fold. Độ chênh giữa chúng cho thấy các mô hình có đồng ý với nhau hay không.
 - `chu_y_vung`: chỉ có khi gửi ảnh, còn không thì là `null`. Đây là tỉ lệ chú ý của mô hình lên 6 vùng, tổng bằng 1. **Chỉ để tham khảo**, không phải bản đồ tổn thương.
 - `qa_anh`: kết quả kiểm tra ảnh. `null` khi không gửi ảnh.
-- `canh_bao`: các câu tiếng Việt do mô hình sinh, nên hiện nguyên cho người dùng. Ví dụ: không thấy đủ hai phổi; ảnh bị đảo âm bản; có ảnh ở Đồng Nai/Phú Yên, hai tỉnh gần như không có phim lúc học.
+- `canh_bao`: các câu tiếng Việt do mô hình sinh, nên hiện nguyên cho người dùng. Ví dụ: không thấy đủ hai phổi; ảnh bị đảo âm bản.
 - `canh_bao_dau_vao`: các trường bị bỏ qua hoặc không nhận ra (xem bảng dưới). Không chặn dự đoán. Spring không lưu trường này, vì Spring đã chặn các trường hợp đó từ trước (xem dưới).
 - Header `X-Model-Name: PG ketqua` và `X-Model-Version`: 12 ký tự hex đầu của sha256 file `cau_hinh_chung.json`.
 
@@ -90,12 +95,10 @@ Response (số ví dụ):
 
 | Trường hợp | Kết quả | `error` |
 |---|---|---|
-| Thiếu `tinh` hoặc `tinh` rỗng | 422 (kèm `allowed` = 5 tỉnh) | `REQUIRED` |
-| `tinh` ngoài 5 giá trị (kể cả viết có dấu, sai hoa thường) | 422 (kèm `allowed`) | `INVALID_CATEGORY` |
 | Cột số không đọc được | 422 | `NOT_A_NUMBER` |
 | Giá trị là object, mảng hoặc true/false | 422 | `INVALID_TYPE` |
 | Chữ dài quá 500 ký tự | 422 | `TOO_LONG` |
-| Cột không có trong mô hình | bỏ qua, cảnh báo | `UNKNOWN_FIELD_IGNORED` |
+| Cột không có trong mô hình (kể cả `tinh`) | bỏ qua, cảnh báo | `UNKNOWN_FIELD_IGNORED` |
 | Gửi `bmi`, `fev1_fvc`, `*_lv` | bỏ qua (mô hình tự tính), cảnh báo | `DERIVED_FIELD_IGNORED` |
 | Cột danh mục có giá trị ngoài danh sách | **vẫn gửi** (mô hình coi là "có ghi nhưng không nhận ra"), cảnh báo kèm `allowed` | `UNRECOGNIZED_VALUE` |
 
@@ -173,4 +176,4 @@ copy .env.example .env
 ```
 
 - Mọi test dùng dữ liệu giả và ảnh giả tạo bằng PIL, không dùng dữ liệu bệnh nhân thật.
-- Các test cần file mô hình sẽ tự `skip` nếu không có `ml/pg/mo_hinh_PG_web/`; test có ảnh cần thêm file BioViL-T.
+- Các test cần file mô hình sẽ tự `skip` nếu không có `ml/pg/mo_hinh_PG_noctx_web/`; test có ảnh cần thêm file BioViL-T.

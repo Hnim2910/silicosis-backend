@@ -7,17 +7,26 @@ Mọi endpoint đều cần đăng nhập (`Authorization: Bearer <accessToken>`
 ## 1. Khái niệm
 
 **Một lượt chẩn đoán** = một lần người dùng gửi thông tin lâm sàng, có thể kèm một phim X-quang. Mỗi lượt gồm:
-- đầu vào: ngày khám, `lamSang` (bắt buộc có `tinh`), ảnh (nếu có);
-- kết quả của **mô hình PG** (nhãn `ketqua` = phim được đọc là nghi bụi phổi silic), xem
-  [predict/ml/pg/MO_TA_API.md](../predict/ml/pg/MO_TA_API.md).
+- đầu vào: ngày khám, `lamSang` (không còn tỉnh), ảnh (nếu có);
+- kết quả của **mô hình PG-noctx** (nhãn `ketqua` = phim được đọc là nghi bụi phổi silic; bản không dùng tỉnh), xem
+  [predict/README.md](../predict/README.md).
 
 Tất cả nằm trên **một dòng** của bảng `predictions`.
 
 - **Không sửa được.** Đổi bất kỳ thông tin nào thì tạo lượt mới.
-- **Model chạy ngay khi gửi.** Service AI lỗi thì lượt vẫn được lưu với `status = FAILED` và `errorCode`. Chỉ lượt `FAILED` mới được **thử lại**, và kết quả mới ghi đè ngay trên lượt đó.
+- **Model chạy ngay khi gửi.** Lượt chỉ được lưu khi mô hình trả kết quả (`SUCCESS`), hoặc khi quá `PREDICT_TIMEOUT` (mặc định 45 giây): khi đó lượt được lưu với `status = FAILED`, `errorCode = PREDICT_TIMEOUT` (web hiện nhãn "Bị lỗi"). Các lỗi khác của service AI **không tạo lượt nào**, API trả lỗi để người dùng gửi lại (mục 6). Chỉ lượt `FAILED` mới được **thử lại**, và kết quả mới ghi đè ngay trên lượt đó.
+- Nếu người dùng tải lại trang trong lúc chờ, request ở backend vẫn chạy tới khi có kết quả hoặc hết giờ, rồi lưu theo đúng quy tắc trên (web hỏi xác nhận trước khi rời trang).
 - **Quyền:** chủ lượt chẩn đoán hoặc `ADMIN`. Người khác nhận **404** như khi không tồn tại.
 - Đây là công cụ **sàng lọc thử nghiệm, không phải chẩn đoán**.
-- **PG chỉ trả xác suất đã hiệu chỉnh.** Chưa có ngưỡng được duyệt, nên API **không có ngưỡng và không có kết luận** dương/âm hay "có nguy cơ/không". Web chỉ hiển thị xác suất kèm cảnh báo, không tự đặt ngưỡng.
+- **Kết quả = xác suất + ngưỡng + nhãn.** Mô hình trả xác suất đã hiệu chỉnh và ngưỡng sàng lọc của nhóm lượt khám:
+
+  | Nhóm | Ngưỡng | Nhãn |
+  |---|---|---|
+  | Có phim X-quang (`co_phim`) | 0,1627 | `baoNguyCo = true` ("Có nguy cơ") khi `xacSuat ≥ nguong`, ngược lại `false` ("Nguy cơ thấp") |
+  | Không phim (`khong_phim`) | 0,0631 | như trên |
+
+  Ngưỡng chọn theo quy tắc Youden (cân bằng độ nhạy và độ đặc hiệu) trên dữ liệu dev, theo báo cáo
+  `PAG/results_v3/tuan8_nguong_noctx/BAO_CAO.md`. Backend không tự đặt ngưỡng: lưu đúng `nguong` và `baoNguyCo` mô hình trả.
 
 ## 2. Endpoint
 
@@ -39,34 +48,24 @@ Request là `multipart/form-data`, gồm hai phần:
 
 | Phần | Kiểu | Nội dung |
 |---|---|---|
-| `data` | `application/json` | **Bắt buộc** (vì phải có `lamSang.tinh`): `{"examDate": "2026-11-01", "lamSang": {...}}` |
+| `data` | `application/json` | `{"examDate": "2026-11-01", "lamSang": {...}}`; có thể bỏ nếu chỉ gửi ảnh |
 | `file` | `image/png` hoặc `image/jpeg` | Phim X-quang ngực thẳng, không bắt buộc |
 
-Ngoài `tinh`, phải có ảnh hoặc ít nhất một giá trị lâm sàng khác. Nếu không, request bị từ chối với `EMPTY_SUBMISSION`.
+Phải có ảnh hoặc ít nhất một giá trị lâm sàng. Nếu không, request bị từ chối với `EMPTY_SUBMISSION`.
 
 - `examDate`: để trống thì lấy ngày gửi. Không được ở tương lai, không được trước ngày sinh trong hồ sơ.
-- `lamSang.tinh` **bắt buộc**, phải là đúng một trong 5 mã không dấu sau (đây là 5 tỉnh có trong dữ liệu học):
-
-  | Gửi | Hiển thị |
-  |---|---|
-  | `Binh Dinh` | Bình Định |
-  | `Dong Nai` | Đồng Nai |
-  | `Hai Duong` | Hải Dương |
-  | `Phu Yen` | Phú Yên |
-  | `Thai Nguyen` | Thái Nguyên |
-
-  Thiếu tỉnh, gửi tỉnh khác, gửi bản có dấu hoặc sai hoa/thường → 400 `VALIDATION_FAILED`, `fieldErrors['lamSang.tinh']`. Web nên dùng ô chọn.
-- `lamSang`: object phẳng `{tên_cột: giá_trị}`. Tên cột và mã danh mục theo [predict/ml/pg/MO_TA_API.md](../predict/ml/pg/MO_TA_API.md) mục 4. Backend kiểm theo `GET /schema` của service AI:
-  - **Cột không có trong mô hình PG bị từ chối.** Ví dụ các cột cũ của New Way như `fvc`, `fev1`, `gaenler` → lỗi "Trường không có trong mô hình.".
+- `lamSang`: object phẳng `{tên_cột: giá_trị}`. Tên cột và mã danh mục theo `GET /schema` của service AI (bản PG-noctx). Backend kiểm theo đó:
+  - **Cột không có trong mô hình bị từ chối**, kể cả `tinh` (mô hình mới không dùng tỉnh) và các cột cũ của New Way như `fvc`, `fev1`, `gaenler` → lỗi "Trường không có trong mô hình.".
   - **Cột do mô hình tự tính bị từ chối:** `bmi`, `fev1_fvc`, `cviec_lv`, `pxuong_lv`, `cviec1_lv`, `cviec2_lv`.
   - Số có thể gửi dạng số hoặc chuỗi có dấu phẩy, ví dụ `"3,5"`.
-  - Cột danh mục phải là **đúng một mức** mô hình đã học, viết không dấu, ví dụ `"Co"`, `"Khong"`. Số `1`, chuỗi `"1"` và `"1.0"` đều khớp mức `"1"`.
+  - Cột danh mục phải là **đúng một mức** mô hình đã học, hoặc **một nhãn của tab Value Labels trong `Dataset1_DTA_Codebook.xlsx`**, viết không dấu, ví dụ `"Co"`, `"Khong"`, `"Dom mau"`. Nhãn codebook quá hiếm để mô hình học thành mức riêng (VD `"Dom mau"`, `"Khong can doi"`, `"Go vang"`) được mô hình đọc là "có ghi nhưng không nhận ra", giống lúc học. Số `1`, chuỗi `"1"` và `"1.0"` đều khớp mức `"1"`.
+  - Riêng 6 cột `benhhh`, `tsnoi`, `tsngoai`, `n1`, `n2`, `n3` (tiền sử bệnh và ô "ghi rõ" của câu trả lời "Khác") nhận **cả chữ tự nhập** (≤ 500 ký tự): mô hình đọc chữ lạ là "có ghi nhưng không nhận ra".
   - Cột chữ tự do dài tối đa 500 ký tự.
-  - `null` hoặc `""` nghĩa là bỏ trống. Không có cột nào bắt buộc ngoài `tinh`.
+  - `null` hoặc `""` nghĩa là bỏ trống. API không bắt buộc cột nào (web tự bắt buộc các câu triệu chứng chính và hút thuốc).
   - Tối đa 200 cột và 32 KB (`APP_PREDICTION_LAM_SANG_MAX_SIZE`).
-  - Nếu service AI chưa chạy lúc gửi, backend chỉ kiểm được `tinh`. Khi đó service AI vẫn kiểm lại lúc dự đoán; nếu sai thì lượt bị `FAILED` với `PREDICT_INVALID_INPUT`.
+  - Nếu service AI chưa chạy lúc gửi, backend không kiểm được cột. Khi đó service AI vẫn kiểm lại lúc chẩn đoán; nếu sai thì API trả 400 `PREDICT_INVALID_INPUT` và không lưu lượt nào.
 - **Năm sinh lấy từ hồ sơ.** Nếu hồ sơ có `birthDate` thì backend ghi `namsinh` = năm sinh, ghi đè giá trị client gửi.
-- **Giới tính:** giữ giá trị `gioitinh` client gửi (người dùng có thể chọn "chỉ dùng cho lần này"). Để trống thì backend lấy từ hồ sơ: `MALE`/`FEMALE` → `"Nam"`/`"Nu"`.
+- **Giới tính:** lấy theo hồ sơ (web khoá ô này): `MALE`/`FEMALE` → `"Nam"`/`"Nu"`, ghi đè giá trị client gửi. Hồ sơ chưa có giới tính (hoặc `OTHER`) thì giữ giá trị client gửi.
 - Tiểu sử (`tieuSu` của hồ sơ) **không** được backend tự chép; web/app điền sẵn vào form rồi gửi trong `lamSang`. Mỗi lượt lưu nguyên `lamSang` của lúc gửi, nên sửa hồ sơ về sau không làm đổi lượt cũ.
 - **Ảnh:**
   - Định dạng xét theo nội dung tệp, không theo tên.
@@ -79,7 +78,7 @@ Ví dụ với `curl` (dữ liệu giả):
 ```bash
 curl -X POST http://localhost:8080/api/predictions \
   -H "Authorization: Bearer $TOKEN" \
-  -F 'data={"examDate":"2026-11-01","lamSang":{"tinh":"Thai Nguyen","ho":"Co","fvctt":"3,2"}};type=application/json' \
+  -F 'data={"examDate":"2026-11-01","lamSang":{"ho":"Co","fvctt":"3,2"}};type=application/json' \
   -F 'file=@phim.png;type=image/png'
 ```
 
@@ -92,7 +91,7 @@ if (file) form.append("file", file);
 fetch("/api/predictions", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
 ```
 
-Thời gian phản hồi phụ thuộc service AI: thường vài giây, tối đa khoảng `PREDICT_TIMEOUT` (30 giây). Lần gửi ảnh đầu tiên sau khi khởi động có thể lâu hơn nếu service không nạp sẵn phần xử lý ảnh.
+Thời gian phản hồi phụ thuộc service AI: chỉ lâm sàng khoảng 0,1 giây; có ảnh khoảng 10–20 giây trên CPU (đo trên máy dev: tách phổi PSPNet ~3–7 giây, dò chữ trên phim bằng OCR ~8 giây, phần còn lại không đáng kể). Service xử lý tuần tự từng ảnh, nên hai người gửi ảnh cùng lúc thì người sau phải chờ thêm. Tối đa `PREDICT_TIMEOUT` (45 giây); quá thời gian này lượt được lưu là `FAILED` / `PREDICT_TIMEOUT`.
 
 ## 4. `PredictionResponse`
 
@@ -103,11 +102,16 @@ Ví dụ dưới đây dùng dữ liệu giả:
   "id": "0c7f1f7e-2f0b-4a8e-9a55-3c1e0d6c1b11",
   "user": { "id": "5bb190d9-…", "code": "BN-000012", "fullName": "Nguyễn Văn A" },
   "examDate": "2026-11-01",
-  "lamSang": { "tinh": "Thai Nguyen", "ho": "Co", "fvctt": "3,2", "gioitinh": "Nam", "namsinh": 1975 },
+  "lamSang": { "ho": "Co", "fvctt": "3,2", "gioitinh": "Nam", "namsinh": 1975 },
   "image": { "contentType": "image/png", "sizeBytes": 812345, "width": 2048, "height": 2048 },
   "status": "SUCCESS",
   "errorCode": null,
   "xacSuat": 0.55,
+  "nguong": 0.1627,
+  "baoNguyCo": true,
+  "xacSuatLamSang": 0.04,
+  "nguongLamSang": 0.0631,
+  "xacSuatAnh": 0.62,
   "xacSuatTheoFold": [0.5, 0.6, 0.55, 0.52, 0.58],
   "coAnh": true,
   "chuYVung": { "RU": 0.2, "RM": 0.15, "RL": 0.1, "LU": 0.25, "LM": 0.18, "LL": 0.12 },
@@ -124,19 +128,26 @@ Ví dụ dưới đây dùng dữ liệu giả:
 | Trường | Ý nghĩa |
 |---|---|
 | `xacSuat` | Xác suất `ketqua` = 1, từ 0 đến 1, đã hiệu chỉnh (Platt: chỉnh để con số gần với tỉ lệ thực tế), là trung bình các mô hình fold |
+| `nguong` | Ngưỡng sàng lọc của nhóm lượt này: 0,1627 khi có phim, 0,0631 khi không phim |
+| `baoNguyCo` | `true` = "Có nguy cơ" (`xacSuat ≥ nguong`), `false` = "Nguy cơ thấp". Backend kiểm nhãn khớp phép so sánh; sai → `PREDICT_BAD_RESPONSE` |
+| `xacSuatLamSang`, `nguongLamSang` | Chỉ lượt có phim: điểm của cùng mô hình chạy **không kèm ảnh** (đúng như một lượt chỉ lâm sàng với cùng thông tin) và ngưỡng nhóm không phim (0,0631) để so. Không quyết định nhãn |
+| `xacSuatAnh` | Chỉ lượt có phim, **thử nghiệm**: điểm của cùng mô hình chạy với ảnh và **bỏ trống toàn bộ lâm sàng**. Mô hình chưa học kiểu đầu vào này; không có ngưỡng, chưa được kiểm chứng. Chỉ để tham khảo, không quyết định nhãn |
 | `xacSuatTheoFold` | Xác suất của từng mô hình fold (mỗi mô hình học trên một phần dữ liệu khác nhau). Độ chênh giữa chúng cho thấy kết quả dao động bao nhiêu |
 | `coAnh` | Lượt này có dùng ảnh hay không. Luôn bằng `image != null` |
 | `chuYVung` | Chỉ có khi có ảnh: mức chú ý của mô hình lên 6 vùng phổi `RU RM RL LU LM LL` (phải/trái × trên/giữa/dưới), tổng = 1. **Chỉ để tham khảo, không phải bản đồ tổn thương.** Không có ảnh thì là `null` |
-| `canhBao` | Danh sách câu tiếng Việt nên hiện cho người dùng, ví dụ về chất lượng ảnh hoặc về tỉnh ít dữ liệu. Có thể rỗng |
+| `canhBao` | Danh sách câu tiếng Việt nên hiện cho người dùng, ví dụ về chất lượng ảnh. Có thể rỗng |
 
-- **Không có** ngưỡng hay kết luận. Các trường cũ `pLamSang`, `nguongLamSang`, `baoNguyCoLamSang`, `pAnh`, `pGhep`, `nguongGhep`, `baoNguyCoGhep`, `ketLuanCuoi` đã bỏ (migration V7).
-- `status = FAILED` thì chỉ có `errorCode`; `xacSuat`, `xacSuatTheoFold`, `chuYVung`, `canhBao` đều là `null`.
+- Web hiển thị nhãn và % cho mọi lượt thành công. Lượt có phim hiện 3 điểm như bản New Way: điểm ảnh X-quang (`xacSuatAnh`, thử nghiệm), điểm lâm sàng (`xacSuatLamSang` so với `nguongLamSang`) và điểm ghép (`xacSuat` so với `nguong`, quyết định nhãn).
+- `xacSuatLamSang`, `nguongLamSang`, `xacSuatAnh` là `null` với lượt không phim, và với lượt có phim tạo trước migration V9 (khi đó web chỉ hiện điểm ghép).
+- Các trường cũ `pLamSang`, `baoNguyCoLamSang`, `pAnh`, `pGhep`, `nguongGhep`, `baoNguyCoGhep`, `ketLuanCuoi` đã bỏ (migration V7). `nguongLamSang` được dùng lại từ V9 với nghĩa mới ở trên.
+- `status = FAILED` thì chỉ có `errorCode`; `xacSuat`, `nguong`, `baoNguyCo`, `xacSuatLamSang`, `nguongLamSang`, `xacSuatAnh`, `xacSuatTheoFold`, `chuYVung`, `canhBao` đều là `null`.
 - Trường có giá trị `null` có thể không xuất hiện trong JSON.
 
 ## 5. Thử lại: `POST /api/predictions/{id}/retry`
 
 - Chạy lại model với **đúng** `lamSang` và ảnh đã lưu của lượt đó.
-- Kết quả, kể cả khi vẫn lỗi, ghi đè trên chính lượt đó (`updatedAt` đổi). Không tạo lượt mới.
+- Có kết quả hoặc lại hết giờ: ghi đè trên chính lượt đó (`updatedAt` đổi). Không tạo lượt mới.
+- Lỗi khác của service AI: trả lỗi như khi gửi mới (mục 6), lượt giữ nguyên.
 - Lượt đã `SUCCESS` → 409 `PREDICTION_NOT_FAILED`.
 - Tắt dự đoán (`PREDICT_ENABLED=false`) → 503 `PREDICT_DISABLED`.
 
@@ -146,8 +157,8 @@ Ví dụ dưới đây dùng dữ liệu giả:
 
 | HTTP | `code` | Khi nào |
 |---|---|---|
-| 400 | `EMPTY_SUBMISSION` | Không có ảnh và ngoài `tinh` không có giá trị lâm sàng nào |
-| 400 | `VALIDATION_FAILED` | `fieldErrors` theo khoá `examDate`, `lamSang` hoặc `lamSang.<cột>`: thiếu/sai `tinh`, cột không có trong mô hình PG, cột mô hình tự tính, mã danh mục sai, không phải số, chữ > 500 ký tự… |
+| 400 | `EMPTY_SUBMISSION` | Không có ảnh và không có giá trị lâm sàng nào |
+| 400 | `VALIDATION_FAILED` | `fieldErrors` theo khoá `examDate`, `lamSang` hoặc `lamSang.<cột>`: cột không có trong mô hình (kể cả `tinh`), cột mô hình tự tính, mã danh mục sai, không phải số, chữ > 500 ký tự… |
 | 400 | `INVALID_IMAGE` | Ảnh hỏng hoặc kích thước không hợp lệ |
 | 400 | `BAD_REQUEST` | Phần `data` không phải JSON hợp lệ |
 | 403 | `ACCOUNT_DISABLED` | Tài khoản bị khoá |
@@ -156,23 +167,28 @@ Ví dụ dưới đây dùng dữ liệu giả:
 | 413 | `IMAGE_TOO_LARGE` | Ảnh vượt dung lượng |
 | 415 | `UNSUPPORTED_IMAGE_TYPE` | Ảnh không phải PNG/JPEG |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Không gửi multipart, hoặc phần `data` không phải `application/json` |
-| 503 | `PREDICT_DISABLED` | Thử lại khi chức năng dự đoán đang tắt |
+| 503 | `PREDICT_DISABLED` | Gửi hoặc thử lại khi chức năng chẩn đoán đang tắt (`PREDICT_ENABLED=false`) |
 
-**Lỗi của service AI** (lượt vẫn được lưu, HTTP 201 hoặc 200, `status = FAILED`):
+**Lỗi của service AI, không tạo lượt nào** (khi thử lại: lượt giữ nguyên):
+
+| HTTP | `code` | Ý nghĩa |
+|---|---|---|
+| 503 | `PREDICT_UNAVAILABLE` | Không kết nối được service AI, hoặc service trả lỗi 5xx (VD 503 `MODEL_NOT_LOADED`: chưa nạp mô hình PG) |
+| 502 | `PREDICT_BAD_RESPONSE` | Service trả dữ liệu không hợp lệ (xác suất ngoài 0–1, `coAnh`/`nhom` không khớp việc có gửi ảnh, thiếu ngưỡng, `baoNguyCo` không khớp `xacSuat ≥ nguong`, lượt có phim chỉ gửi một phần trong `xac_suat_lam_sang` / `nguong_lam_sang` / `xac_suat_anh`; thiếu cả ba (service bản cũ) thì vẫn nhận, lượt không có các điểm này…) hoặc thiếu `X-Model-Version` |
+| 400 | `PREDICT_IMAGE_REJECTED` | Service từ chối ảnh (lỗi 4xx khác 422) |
+| 400 | `PREDICT_INVALID_INPUT` | Service báo lâm sàng sai (422); xảy ra khi backend chưa lấy được `/schema` lúc kiểm |
+
+**Lượt được lưu với `status = FAILED`** (HTTP 201 khi gửi, 200 khi thử lại):
 
 | `errorCode` | Ý nghĩa |
 |---|---|
-| `PREDICT_UNAVAILABLE` | Không kết nối được service AI, hoặc service trả lỗi 5xx (VD 503 `MODEL_NOT_LOADED`: chưa nạp mô hình PG) |
-| `PREDICT_TIMEOUT` | Quá `PREDICT_TIMEOUT` |
-| `PREDICT_BAD_RESPONSE` | Service trả dữ liệu không hợp lệ (xác suất ngoài 0–1, `coAnh` không khớp việc có gửi ảnh…) hoặc thiếu `X-Model-Version` |
-| `PREDICT_IMAGE_REJECTED` | Service từ chối ảnh (lỗi 4xx khác 422) |
-| `PREDICT_INVALID_INPUT` | Service báo lâm sàng sai (422); xảy ra khi backend chưa lấy được `/schema` lúc lưu |
+| `PREDICT_TIMEOUT` | Mô hình không trả kết quả trong `PREDICT_TIMEOUT` (45 giây) |
 | `PREDICT_IMAGE_UNREADABLE` | Không đọc lại được tệp ảnh đã lưu khi thử lại |
-| `PREDICT_DISABLED` | `PREDICT_ENABLED=false` lúc gửi |
+| `PREDICT_UNAVAILABLE`, `PREDICT_DISABLED`, … | Chỉ còn ở các lượt tạo trước quy tắc này |
 
 ## 7. Riêng tư
 
 - Log chỉ ghi id lượt, trạng thái, mã lỗi và thời gian xử lý. Log không ghi xác suất, giá trị lâm sàng hay nội dung ảnh.
 - Ảnh được xoá EXIF trước khi lưu. Xoá lượt chẩn đoán là xoá mềm, nên tệp ảnh vẫn được giữ cùng bản ghi.
 - `GET /{id}/image` trả header `Cache-Control: private, no-store`.
-- Migration V7 đã xoá mọi lượt chẩn đoán cũ (dữ liệu thử của New Way). Tệp ảnh cũ trên đĩa không bị xoá tự động.
+- Migration V7 đã xoá mọi lượt chẩn đoán cũ (dữ liệu thử của New Way); V8 xoá các lượt PG chưa có ngưỡng/nhãn và bỏ `tinh` khỏi tiểu sử. Tệp ảnh cũ trên đĩa không bị xoá tự động.

@@ -1,0 +1,893 @@
+{
+ "gioitinh": [
+  "cat",
+  [
+   "Nam",
+   "Nu"
+  ]
+ ],
+ "namsinh": [
+  "num",
+  1981.0,
+  1980.195591257239,
+  8.567569906452846,
+  false
+ ],
+ "cao": [
+  "num",
+  165.0,
+  164.00317579098734,
+  6.639172181126133,
+  false
+ ],
+ "can": [
+  "num",
+  60.0,
+  60.98916495423127,
+  9.001482932629754,
+  false
+ ],
+ "bmi": [
+  "num",
+  22.476586888657646,
+  22.631140881650296,
+  2.7158442085363426,
+  false
+ ],
+ "A6": [
+  "cat",
+  [
+   "Da ket hon va dang chung song",
+   "Chua ket hon",
+   "Li than",
+   "Li di",
+   "Goa"
+  ]
+ ],
+ "hatd": [
+  "num",
+  120.0,
+  119.68428918363534,
+  14.637730803110816,
+  false
+ ],
+ "hatt": [
+  "num",
+  80.0,
+  75.62338875396973,
+  9.663265003720952,
+  false
+ ],
+ "mach": [
+  "num",
+  76.0,
+  77.19596487950682,
+  8.007347065860577,
+  false
+ ],
+ "theluc": [
+  "num",
+  2.0,
+  1.5933121614048198,
+  0.5490922961211723,
+  false
+ ],
+ "tuoinghe": [
+  "num",
+  10.0,
+  11.029908462686345,
+  7.857742576582447,
+  false
+ ],
+ "nampx": [
+  "num",
+  9.0,
+  10.37184756225668,
+  7.537992801310333,
+  false
+ ],
+ "cv5nam": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "tgian1": [
+  "num",
+  5.0,
+  5.330749112647114,
+  2.5060576347066084,
+  true
+ ],
+ "tgian2": [
+  "num",
+  4.0,
+  4.014459181767234,
+  0.45895443566387795,
+  true
+ ],
+ "A7": [
+  "cat",
+  [
+   "VLXD",
+   "Luyen kim",
+   "\"Khai thac, che tac da\"",
+   "Khac",
+   "Khai thac da Granit",
+   "Khai thac/che bien quang",
+   "Khai thac, che tac da",
+   "SX gom/su/thuy tinh"
+  ]
+ ],
+ "A9a": [
+  "num",
+  10.0,
+  11.035264337896507,
+  7.86912475773925,
+  false
+ ],
+ "A9b": [
+  "num",
+  9.0,
+  10.36594433042406,
+  7.545606251704003,
+  false
+ ],
+ "A10": [
+  "cat",
+  [
+   "Hop dong toan thoi gian",
+   "Hop dong ban thoi gian",
+   "Vien chuc",
+   "Khac"
+  ]
+ ],
+ "A11": [
+  "cat",
+  [
+   "Hop dong dai han",
+   "Hop dong ngan han",
+   "Khong ky hop dong",
+   "Vien chuc",
+   "Khac"
+  ]
+ ],
+ "A12": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "F4mu": [
+  "cat",
+  [
+   "Rat thuong xuyen",
+   "Thuong xuyen",
+   "Khong su dung",
+   "Thinh thoang",
+   "Hiem khi"
+  ]
+ ],
+ "F4ung": [
+  "cat",
+  [
+   "Rat thuong xuyen",
+   "Thuong xuyen",
+   "Khong su dung",
+   "Thinh thoang",
+   "Hiem khi"
+  ]
+ ],
+ "F4KhauTrang": [
+  "cat",
+  [
+   "Rat thuong xuyen",
+   "Thuong xuyen",
+   "Thinh thoang",
+   "Khong su dung",
+   "Hiem khi"
+  ]
+ ],
+ "F4gang": [
+  "cat",
+  [
+   "Rat thuong xuyen",
+   "Thuong xuyen",
+   "Khong su dung",
+   "Thinh thoang",
+   "Hiem khi"
+  ]
+ ],
+ "F4BHLD": [
+  "cat",
+  [
+   "Rat thuong xuyen",
+   "Thuong xuyen",
+   "Khong su dung",
+   "Thinh thoang"
+  ]
+ ],
+ "F4Kinh": [
+  "cat",
+  [
+   "Khong su dung",
+   "Rat thuong xuyen",
+   "Thuong xuyen",
+   "Thinh thoang",
+   "Hiem khi"
+  ]
+ ],
+ "cviec_lv": [
+  "cat",
+  [
+   "lv1",
+   "lv3",
+   "__NA__",
+   "lv6",
+   "lv5",
+   "lv10",
+   "lv4",
+   "lv2",
+   "lv8",
+   "lv7"
+  ]
+ ],
+ "pxuong_lv": [
+  "cat",
+  [
+   "lv1",
+   "lv10",
+   "__NA__",
+   "lv4",
+   "lv3",
+   "lv5",
+   "lv2",
+   "lv8",
+   "lv6",
+   "lv7"
+  ]
+ ],
+ "cviec1_lv": [
+  "cat",
+  [
+   "__NA__",
+   "lv5",
+   "lv1",
+   "lv10",
+   "lv3",
+   "lv2",
+   "lv8",
+   "lv6",
+   "lv9"
+  ]
+ ],
+ "cviec2_lv": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "hutthuoc": [
+  "cat",
+  [
+   "Khong hut thuoc",
+   "Co hut thuoc"
+  ]
+ ],
+ "slthuoc": [
+  "num",
+  9.0,
+  8.974182701288997,
+  4.2730066649132175,
+  true
+ ],
+ "tiensuhh": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "benhhh": [
+  "cat",
+  [
+   "__NA__",
+   "VIEM HONG",
+   "viem hong",
+   "VIEM MUI DI UNG"
+  ]
+ ],
+ "tsnoi": [
+  "cat",
+  [
+   "KHONG",
+   "THA",
+   "viem da day",
+   "VIEM DD",
+   "viem DD",
+   "DA DAY"
+  ]
+ ],
+ "tsngoai": [
+  "cat",
+  [
+   "KHONG",
+   "MO RT",
+   "mo de",
+   "mo ruot thua"
+  ]
+ ],
+ "ho": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "tdho": [
+  "cat",
+  [
+   "__NA__",
+   "Ca ngay va dem",
+   "Ban ngay",
+   "Ban dem"
+  ]
+ ],
+ "tsho": [
+  "cat",
+  [
+   "__NA__",
+   "Tung con",
+   "Khac",
+   "Lien tuc"
+  ]
+ ],
+ "n1": [
+  "cat",
+  [
+   "__NA__",
+   "thinh thoang",
+   "THINH THOANG"
+  ]
+ ],
+ "khacdom": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "loaidom": [
+  "cat",
+  [
+   "__NA__",
+   "Dom nhay",
+   "Dom mu"
+  ]
+ ],
+ "tdkhacdo": [
+  "cat",
+  [
+   "__NA__",
+   "Ban ngay",
+   "Ca ngay va dem",
+   "Ban dem"
+  ]
+ ],
+ "khotho": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "mdkhotho": [
+  "cat",
+  [
+   "__NA__",
+   "Kho tho khi gang suc",
+   "Kho tho tung con",
+   "\"Kho tho thuong xuyen, ca khi nghi ngoi\"",
+   "Kho tho thuong xuyen, ca khi nghi ngoi",
+   "Kho tho khi lam viec nhe"
+  ]
+ ],
+ "tdkhotho": [
+  "cat",
+  [
+   "__NA__",
+   "Ban ngay",
+   "Ca ngay va dem",
+   "Ban dem"
+  ]
+ ],
+ "daunguc": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "vitridau": [
+  "cat",
+  [
+   "__NA__",
+   "Dau sau xuong uc",
+   "Nguc trai",
+   "Hai ben nguc",
+   "Nguc phai"
+  ]
+ ],
+ "daulan": [
+  "cat",
+  [
+   "__NA__",
+   "Khong",
+   "Co"
+  ]
+ ],
+ "tcdau": [
+  "cat",
+  [
+   "__NA__",
+   "De ep",
+   "Khac",
+   "Xiet chat",
+   "Nhu dao dam"
+  ]
+ ],
+ "n2": [
+  "cat",
+  [
+   "__NA__",
+   "nhoi"
+  ]
+ ],
+ "tgdau": [
+  "num",
+  2.0,
+  2.644255557636524,
+  4.670907996645652,
+  true
+ ],
+ "ytodau": [
+  "cat",
+  [
+   "__NA__",
+   "Khi gang suc",
+   "Khac",
+   "Khi nghi ngoi"
+  ]
+ ],
+ "n3": [
+  "cat",
+  [
+   "__NA__",
+   "TU NHIEN"
+  ]
+ ],
+ "ytotang": [
+  "cat",
+  [
+   "__NA__",
+   "nghi ngoi do dau",
+   "khong",
+   "NGHI NGOI",
+   "met moi dau tang"
+  ]
+ ],
+ "chaymui": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "khan": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "khokhe": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "dhkhac": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "metmoi": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "sutcan": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "socansut": [
+  "num",
+  3.0,
+  3.002540631421633,
+  0.3681360981163051,
+  true
+ ],
+ "tgsut": [
+  "num",
+  60.0,
+  61.789277040911635,
+  23.33743946561647,
+  true
+ ],
+ "bnn": [
+  "num",
+  0.0,
+  0.025593125350270876,
+  0.1579328239268444,
+  false
+ ],
+ "fvctt": [
+  "num",
+  3.3,
+  3.2663179520110464,
+  0.6384768425374948,
+  false
+ ],
+ "fev1tt": [
+  "num",
+  3.0,
+  2.9335699601550203,
+  0.5781583635580748,
+  false
+ ],
+ "fev1_fvc": [
+  "num",
+  0.9069767441860466,
+  0.9010432450725961,
+  0.07750857354363648,
+  false
+ ],
+ "longnguc": [
+  "cat",
+  [
+   "Can doi"
+  ]
+ ],
+ "khoangls": [
+  "cat",
+  [
+   "Binh thuong",
+   "Gian rong"
+  ]
+ ],
+ "rungthan": [
+  "cat",
+  [
+   "Binh thuong"
+  ]
+ ],
+ "rungt1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungt2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungt3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungt4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungt5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungt6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungg1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungg2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungg3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungg4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungg5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "rungg6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "go": [
+  "cat",
+  [
+   "Binh thuong"
+  ]
+ ],
+ "goduc1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "goduc2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "goduc3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "goduc4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "goduc5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "goduc6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "riraopn": [
+  "cat",
+  [
+   "Binh thuong",
+   "Giam"
+  ]
+ ],
+ "ran": [
+  "cat",
+  [
+   "Khong",
+   "Co"
+  ]
+ ],
+ "ranam": [
+  "cat",
+  [
+   "__NA__",
+   "Co"
+  ]
+ ],
+ "ranno": [
+  "cat",
+  [
+   "__NA__",
+   "Khong"
+  ]
+ ],
+ "ranrit": [
+  "cat",
+  [
+   "__NA__",
+   "Khong"
+  ]
+ ],
+ "ranngay": [
+  "cat",
+  [
+   "__NA__",
+   "Khong"
+  ]
+ ],
+ "vtam1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtam2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtam3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtam4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtam5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtam6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtno1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtno2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtno3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtno4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtno5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtno6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtrit1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtrit2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtrit3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtrit4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtrit5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtrit6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtngay1": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtngay2": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtngay3": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtngay4": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtngay5": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "vtngay6": [
+  "cat",
+  [
+   "__NA__"
+  ]
+ ],
+ "tinh": [
+  "cat",
+  [
+   "Thai Nguyen",
+   "Hai Duong",
+   "Dong Nai",
+   "Binh Dinh",
+   "Phu Yen"
+  ]
+ ]
+}

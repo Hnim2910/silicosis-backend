@@ -33,7 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.pg = None
         start = time.perf_counter()
         try:
-            app.state.pg = PG(settings.pg_dir, settings.biovil_path, settings.device)
+            app.state.pg = PG(settings.pg_dir, settings.biovil_path, settings.device, settings.pg_weights)
             log.info("PG loaded on %s, version %s in %.0f ms", app.state.pg.device,
                      app.state.pg.model_version, (time.perf_counter() - start) * 1000)
         except Exception as e:
@@ -100,16 +100,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/schema")
     def schema(request: Request):
-        """Cột, kiểu và mức mô hình PG nhận ra; `tinh` bắt buộc. `derived` = cột mô hình tự tính (gửi lên bị bỏ qua)."""
+        """Cột, kiểu và mức mô hình PG nhận ra (không cột nào bắt buộc). `derived` = cột mô hình tự tính (gửi lên bị
+        bỏ qua). `nguong` = ngưỡng báo "Có nguy cơ" theo nhóm co_phim / khong_phim."""
         m = pg_model(request)
-        return {"required": ["tinh"], "tinh": m.schema.tinh, "kind": m.schema.kind, "levels": m.schema.levels,
-                "derived": sorted(m.schema.derived)}
+        return {"required": [], "kind": m.schema.kind, "levels": m.schema.levels,
+                "derived": sorted(m.schema.derived), "nguong": m.nguong}
 
     @app.post("/predict/pg", response_model=PGResult, responses=ERR)
     def predict_pg(request: Request, response: Response, lam_sang: str = Form("{}"),
                    file: UploadFile | None = File(None)):
-        """PG: lâm sàng (bắt buộc `tinh`) + phim tuỳ chọn. Multipart: `lam_sang` (chuỗi JSON) + `file` (PNG/JPEG, có thể bỏ).
-        Trả xác suất đã hiệu chỉnh, KHÔNG có ngưỡng / kết luận dương-âm."""
+        """PG: lâm sàng + phim tuỳ chọn. Multipart: `lam_sang` (chuỗi JSON) + `file` (PNG/JPEG, có thể bỏ).
+        Trả xác suất đã hiệu chỉnh, ngưỡng của nhóm (có / không phim) và `bao_nguy_co`."""
         with timed("pg"):
             m = pg_model(request)
             response.headers["X-Model-Version"] = m.model_version

@@ -15,9 +15,10 @@ from app.main import create_app  # noqa: E402
 from app.pg import resolve_dir  # noqa: E402
 
 PG_DIR = os.environ.get("PG_DIR") or Settings().pg_dir
-HAS_PG = (resolve_dir(PG_DIR) / "mo_hinh_PG_web" / "cau_hinh_chung.json").is_file()
+PG_WEIGHTS = Settings().pg_weights
+HAS_PG = (resolve_dir(PG_DIR) / PG_WEIGHTS / "cau_hinh_chung.json").is_file()
 HAS_BIOVIL = resolve_dir(Settings().biovil_path).is_file()
-needs_pg = pytest.mark.skipif(not HAS_PG, reason="không có trọng số PG (ml/pg/mo_hinh_PG_web)")
+needs_pg = pytest.mark.skipif(not HAS_PG, reason=f"không có trọng số PG (ml/pg/{PG_WEIGHTS})")
 needs_pg_image = pytest.mark.skipif(not (HAS_PG and HAS_BIOVIL), reason="không có trọng số PG hoặc BioViL-T")
 
 def fake_xray(size=(300, 300), fmt="PNG", mode="L") -> bytes:
@@ -57,7 +58,7 @@ def client_pg_only(tmp_path_factory):
 
 # Bản ghi GIẢ cho PG, tự đặt — không phải bệnh nhân thật. Tên cột theo ml/pg/MO_TA_API.md mục 4.
 FAKE_PG = {
-    "tinh": "Thai Nguyen", "gioitinh": "Nam", "namsinh": 1975, "cao": "165", "can": "60,5", "A6": "Chua ket hon",
+    "gioitinh": "Nam", "namsinh": 1975, "cao": "165", "can": "60,5", "A6": "Chua ket hon",
     "hatd": 120, "hatt": 78, "mach": 76, "theluc": 2, "tuoinghe": 12, "cv5nam": "Co", "tgian1": "8,5",
     "A7": "Khai thac, che tac da", "A10": "Hop dong toan thoi gian", "F4KhauTrang": "Thinh thoang",
     "cviec": "cong nhan nghien da", "pxuong": "phan xuong nghien",

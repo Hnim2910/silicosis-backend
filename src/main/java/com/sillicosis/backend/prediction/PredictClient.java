@@ -30,8 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Gọi service FastAPI của mô hình PG (thư mục predict/): {@code POST /predict/pg}, multipart gồm phần
- * {@code lam_sang} (chuỗi JSON, bắt buộc có {@code tinh}) và phần {@code file} (ảnh, tuỳ chọn). PG chỉ trả xác suất,
- * không có ngưỡng hay kết luận dương/âm. Lỗi nào cũng thành {@link PredictException}.
+ * {@code lam_sang} (chuỗi JSON, bản PG-noctx không dùng tỉnh) và phần {@code file} (ảnh, tuỳ chọn). PG trả xác suất,
+ * ngưỡng của nhóm có / không phim và nhãn {@code bao_nguy_co}. Lỗi nào cũng thành {@link PredictException}.
  */
 @Component
 public class PredictClient {
@@ -101,7 +101,7 @@ public class PredictClient {
 
 	/**
 	 * Danh sách cột của mô hình PG ({@code GET /schema}): {@code kind} {cột: so|chu|muc}, {@code levels} {cột: [mức]},
-	 * {@code tinh} các tỉnh hợp lệ, {@code derived} các cột mô hình tự tính. Rỗng nếu service chưa chạy.
+	 * {@code derived} các cột mô hình tự tính. Rỗng nếu service chưa chạy.
 	 */
 	public Optional<Schema> schema() {
 		try {
@@ -157,27 +157,45 @@ public class PredictClient {
 	}
 
 	/**
-	 * Phần kết quả cần lưu từ {@code PGResult} (tên trường snake_case, xem predict/ml/pg/MO_TA_API.md). Không có ngưỡng,
-	 * không có kết luận dương/âm.
+	 * Phần kết quả cần lưu từ {@code PGResult} (tên trường snake_case, xem predict/README.md). {@code nhom} phải khớp
+	 * việc có gửi ảnh, {@code baoNguyCo} phải đúng bằng {@code xacSuat >= nguong}. Khi có ảnh còn phải có
+	 * {@code xacSuatLamSang} / {@code nguongLamSang} (cùng mô hình chạy không kèm ảnh) và {@code xacSuatAnh} (thử
+	 * nghiệm: chỉ từ ảnh, không có ngưỡng); khi không có ảnh các trường này bị bỏ qua.
 	 */
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Result(String nhan, @JsonProperty("xac_suat") Double xacSuat,
 			@JsonProperty("xac_suat_theo_fold") List<Double> xacSuatTheoFold, @JsonProperty("co_anh") Boolean coAnh,
-			String tinh, @JsonProperty("chu_y_vung") Map<String, Double> chuYVung,
-			@JsonProperty("canh_bao") List<String> canhBao) {
+			String nhom, Double nguong, @JsonProperty("bao_nguy_co") Boolean baoNguyCo,
+			@JsonProperty("xac_suat_lam_sang") Double xacSuatLamSang,
+			@JsonProperty("nguong_lam_sang") Double nguongLamSang, @JsonProperty("xac_suat_anh") Double xacSuatAnh,
+			@JsonProperty("chu_y_vung") Map<String, Double> chuYVung, @JsonProperty("canh_bao") List<String> canhBao) {
 
 		private static final int MAX_LIST = 50;
 
 		private static final int MAX_TEXT = 1000;
 
 		boolean isValid(boolean withImage) {
-			return unit(xacSuat) && coAnh != null && coAnh == withImage && xacSuatTheoFold != null
+			return unit(xacSuat) && coAnh != null && coAnh == withImage
+					&& (withImage ? "co_phim" : "khong_phim").equals(nhom)
+					&& nguong != null && nguong > 0 && nguong < 1
+					&& baoNguyCo != null && baoNguyCo == (xacSuat >= nguong)
+						&& (!withImage || noComponentScores() || unit(xacSuatLamSang) && unit(xacSuatAnh)
+								&& nguongLamSang != null && nguongLamSang > 0 && nguongLamSang < 1)
+					&& xacSuatTheoFold != null
 					&& !xacSuatTheoFold.isEmpty() && xacSuatTheoFold.size() <= MAX_LIST
 					&& xacSuatTheoFold.stream().allMatch(Result::unit)
 					&& (chuYVung == null || withImage && chuYVung.size() <= MAX_LIST
 							&& chuYVung.values().stream().allMatch(Result::unit))
 					&& canhBao != null && canhBao.size() <= MAX_LIST
 					&& canhBao.stream().allMatch(c -> c != null && c.length() <= MAX_TEXT);
+		}
+
+		/**
+		 * Service bản cũ (trước khi có điểm lâm sàng / điểm X-quang) không gửi cả ba trường: vẫn nhận kết quả, lượt chỉ
+		 * không có các điểm này. Gửi thiếu một phần thì là phản hồi sai.
+		 */
+		private boolean noComponentScores() {
+			return xacSuatLamSang == null && nguongLamSang == null && xacSuatAnh == null;
 		}
 
 		private static boolean unit(Double v) {
@@ -192,8 +210,7 @@ public class PredictClient {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record Schema(Map<String, String> kind, Map<String, List<String>> levels, List<String> tinh,
-			List<String> derived) {
+	public record Schema(Map<String, String> kind, Map<String, List<String>> levels, List<String> derived) {
 	}
 
 }

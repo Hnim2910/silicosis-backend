@@ -37,9 +37,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Lượt chẩn đoán: mỗi lần gửi = một dòng {@code predictions} (đầu vào + ảnh + kết quả), không sửa được. Lời gọi
- * service dự đoán (có thể mất vài chục giây) nằm ngoài transaction; dòng chỉ được ghi sau khi có kết quả. Lỗi của
- * service vẫn tạo dòng (status FAILED + errorCode) và chỉ dòng FAILED mới được thử lại. Quyền: chủ lượt chẩn đoán
- * hoặc ADMIN; người khác nhận 404 như khi không tồn tại.
+ * service chẩn đoán (ảnh mất khoảng 10–20 giây trên CPU) nằm ngoài transaction. Dòng chỉ được ghi khi mô hình trả kết
+ * quả (SUCCESS), hoặc khi quá thời gian chờ {@code app.predict.timeout} (FAILED + PREDICT_TIMEOUT, nhãn "Bị lỗi", thử
+ * lại được). Các lỗi khác (service không chạy, dữ liệu/ảnh bị từ chối, phản hồi sai) không tạo dòng nào: trả lỗi API
+ * để người dùng gửi lại. Quyền: chủ lượt chẩn đoán hoặc ADMIN; người khác nhận 404 như khi không tồn tại.
  */
 @Slf4j
 @Service
@@ -73,6 +74,9 @@ public class PredictionService {
 	 */
 	public PredictionResponse create(UUID actorId, PredictionRequest req, MultipartFile file) {
 		User user = activeUser(actorId);
+		if (!props.predict().enabled()) {
+			throw disabled();
+		}
 		PredictionRequest request = req == null ? new PredictionRequest(null, null) : req;
 		Map<String, Object> lamSang = validate(request, user);
 		ProcessedImage image = readImage(file);
@@ -119,7 +123,10 @@ public class PredictionService {
 		return PredictionResponse.from(saved, owner(user));
 	}
 
-	/** Chạy lại model cho một lượt FAILED, ghi đè kết quả trên chính dòng đó. Lượt SUCCESS → 409. */
+	/**
+	 * Chạy lại model cho một lượt FAILED, ghi đè kết quả trên chính dòng đó. Lượt SUCCESS → 409. Lỗi không phải hết giờ
+	 * → trả lỗi API, dòng giữ nguyên.
+	 */
 	public PredictionResponse retry(UUID actorId, boolean admin, UUID id) {
 		activeUser(actorId);
 		Prediction p = authorized(actorId, admin, id);
@@ -199,17 +206,33 @@ public class PredictionService {
 
 	// ---------- Nội bộ ----------
 
+	/** Kết quả → SUCCESS; hết giờ chờ → FAILED PREDICT_TIMEOUT; lỗi khác → {@link ApiException}, không ghi gì. */
 	private void runModel(Prediction p, byte[] image) {
-		if (!props.predict().enabled()) {
-			p.applyFailure(PredictException.DISABLED);
-			return;
-		}
 		try {
 			p.applySuccess(predictClient.predict(p.getLamSang(), image, p.getImageContentType()));
 		}
 		catch (PredictException ex) {
+			if (!PredictException.TIMEOUT.equals(ex.getCode())) {
+				log.warn("Prediction not saved: {}", ex.getCode());
+				throw failure(ex.getCode());
+			}
 			p.applyFailure(ex.getCode());
 		}
+	}
+
+	/** Lỗi của service chẩn đoán (trừ hết giờ) thành lỗi API; thông báo không chứa dữ liệu đã nhập. */
+	static ApiException failure(String code) {
+		return switch (code) {
+			case PredictException.INVALID_INPUT -> ApiException.badRequest(code,
+					"Mô hình không nhận được thông tin lâm sàng đã nhập. Vui lòng kiểm tra lại các ô rồi gửi lại.");
+			case PredictException.IMAGE_REJECTED -> ApiException.badRequest(code,
+					"Mô hình không đọc được ảnh X-quang này. Vui lòng chọn ảnh khác rồi gửi lại.");
+			case PredictException.BAD_RESPONSE -> new ApiException(HttpStatus.BAD_GATEWAY, code,
+					"Hệ thống chẩn đoán trả kết quả không hợp lệ. Vui lòng thử lại sau.");
+			case PredictException.DISABLED -> disabled();
+			default -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, PredictException.UNAVAILABLE,
+					"Hệ thống chẩn đoán đang không phản hồi. Vui lòng thử lại sau.");
+		};
 	}
 
 	/** Quy tắc phụ thuộc hồ sơ và giới hạn của {@code lamSang}; trả bản sao {@code lamSang} đã kiểm tra. */
@@ -244,7 +267,7 @@ public class PredictionService {
 			}
 		}
 		else {
-			// Không gửi lamSang (null) vẫn phải kiểm: mô hình PG bắt buộc có tỉnh.
+			// lamSang không phải đối tượng JSON -> lỗi; null = không gửi thông tin lâm sàng.
 			errors.putAll(clinicalValidator.validate(raw));
 		}
 		if (!errors.isEmpty()) {
@@ -266,18 +289,16 @@ public class PredictionService {
 	}
 
 	/**
-	 * Năm sinh luôn lấy từ ngày sinh trong hồ sơ (nếu có). Giới tính client gửi được giữ nguyên (người dùng có thể
-	 * chọn "chỉ dùng cho lần này"); để trống thì lấy từ hồ sơ.
+	 * Phần hành chính lấy theo hồ sơ (web khoá hai ô này): năm sinh theo ngày sinh, giới tính Nam/Nữ ghi đè giá trị
+	 * client gửi. Hồ sơ chưa có (hoặc giới tính "khác") thì giữ giá trị client gửi.
 	 */
 	static Map<String, Object> withProfile(Map<String, Object> lamSang, User user) {
 		Map<String, Object> input = new LinkedHashMap<>(lamSang);
-		if (isBlank(input.get("gioitinh"))) {
-			if (user.getGender() == Gender.MALE) {
-				input.put("gioitinh", "Nam");
-			}
-			else if (user.getGender() == Gender.FEMALE) {
-				input.put("gioitinh", "Nu");
-			}
+		if (user.getGender() == Gender.MALE) {
+			input.put("gioitinh", "Nam");
+		}
+		else if (user.getGender() == Gender.FEMALE) {
+			input.put("gioitinh", "Nu");
 		}
 		if (user.getBirthDate() != null) {
 			input.put("namsinh", user.getBirthDate().getYear());
@@ -289,10 +310,9 @@ public class PredictionService {
 		return v == null || v instanceof String s && s.isBlank();
 	}
 
-	/** Có ít nhất một giá trị không rỗng, không tính {@code tinh} (luôn bắt buộc nên không phải thông tin lâm sàng). */
+	/** Có ít nhất một giá trị không rỗng. */
 	static boolean hasValue(Map<String, Object> lamSang) {
-		return lamSang.entrySet().stream().anyMatch(e -> !ClinicalValidator.TINH_KEY.equals(e.getKey())
-				&& e.getValue() != null && !(e.getValue() instanceof String s && s.isBlank()));
+		return lamSang.values().stream().anyMatch(v -> !isBlank(v));
 	}
 
 	private Prediction authorized(UUID actorId, boolean admin, UUID id) {

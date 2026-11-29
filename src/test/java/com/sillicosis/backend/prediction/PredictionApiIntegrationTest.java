@@ -73,28 +73,29 @@ class PredictionApiIntegrationTest {
 	/** Body giả cùng dạng PGResult của POST /predict/pg (predict/app/schemas.py), số liệu tự đặt. */
 	private static final String OK_IMAGE = """
 			{"nhan":"ketqua","xac_suat":0.55,"xac_suat_theo_fold":[0.5,0.6,0.55,0.52,0.58],"co_anh":true,
-			 "tinh":"Thai Nguyen","chu_y_vung":{"RU":0.2,"RM":0.15,"RL":0.1,"LU":0.25,"LM":0.18,"LL":0.12},
+			 "nhom":"co_phim","nguong":0.1627,"bao_nguy_co":true,
+			 "xac_suat_lam_sang":0.04,"nguong_lam_sang":0.0631,"xac_suat_anh":0.62,"chu_y_vung":{"RU":0.2,"RM":0.15,"RL":0.1,"LU":0.25,"LM":0.18,"LL":0.12},
 			 "qa_anh":{},"canh_bao":["Cảnh báo thử"],"canh_bao_dau_vao":[],"experimental":true,
 			 "disclaimer":"x","model_name":"PG ketqua","model_version":"abc123def456"}
 			""";
 
 	private static final String OK_CLINICAL = """
 			{"nhan":"ketqua","xac_suat":0.03,"xac_suat_theo_fold":[0.02,0.04,0.03,0.03,0.03],"co_anh":false,
-			 "tinh":"Thai Nguyen","chu_y_vung":null,"qa_anh":null,"canh_bao":[],"canh_bao_dau_vao":[],
+			 "nhom":"khong_phim","nguong":0.0631,"bao_nguy_co":false,"chu_y_vung":null,"qa_anh":null,"canh_bao":[],"canh_bao_dau_vao":[],
 			 "experimental":true,"disclaimer":"x","model_name":"PG ketqua","model_version":"abc123def456"}
 			""";
 
 	private static final String SCHEMA = """
-			{"required":["tinh"],"tinh":["Binh Dinh","Dong Nai","Hai Duong","Phu Yen","Thai Nguyen"],
-			 "kind":{"ho":"muc","fvctt":"so","cviec":"chu","gioitinh":"muc","namsinh":"so"},
-			 "levels":{"ho":["Co","Khong"],"gioitinh":["Nam","Nu"]},
+			{"required":[],"nguong":{"co_phim":0.1627,"khong_phim":0.0631},
+			 "kind":{"ho":"muc","fvctt":"so","cviec":"chu","gioitinh":"muc","namsinh":"so","loaidom":"muc","go":"muc"},
+			 "levels":{"ho":["Co","Khong"],"gioitinh":["Nam","Nu"],"loaidom":["Dom nhay","Dom mu"],"go":["Binh thuong"]},
 			 "derived":["bmi","fev1_fvc","cviec_lv","pxuong_lv","cviec1_lv","cviec2_lv"]}
 			""";
 
 	private static final String LAM_SANG = """
-			{"tinh":"Thai Nguyen","ho":"Co","fvctt":"3,2","cviec":"cong nhan"}""";
+			{"ho":"Co","fvctt":"3,2","cviec":"cong nhan"}""";
 
-	/** Hành vi của server giả: ok, slow, error500, reject400, reject422, garbage, noversion. */
+	/** Hành vi của server giả: ok, slow, error500, reject400, reject422, garbage, noversion, badlabel. */
 	private static final AtomicReference<String> MODE = new AtomicReference<>("ok");
 
 	private static final AtomicInteger CALLS = new AtomicInteger();
@@ -161,16 +162,19 @@ class PredictionApiIntegrationTest {
 			.andExpect(jsonPath("$.image.contentType").value("image/png"))
 			.andExpect(jsonPath("$.image.width").value(300))
 			.andExpect(jsonPath("$.status").value("SUCCESS"))
-			.andExpect(jsonPath("$.lamSang.tinh").value("Thai Nguyen"))
+			.andExpect(jsonPath("$.lamSang.tinh").doesNotExist())
 			.andExpect(jsonPath("$.coAnh").value(true))
 			.andExpect(jsonPath("$.xacSuat").value(0.55))
+			.andExpect(jsonPath("$.nguong").value(0.1627))
+			.andExpect(jsonPath("$.baoNguyCo").value(true))
+			.andExpect(jsonPath("$.xacSuatLamSang").value(0.04))
+			.andExpect(jsonPath("$.nguongLamSang").value(0.0631))
+			.andExpect(jsonPath("$.xacSuatAnh").value(0.62))
 			.andExpect(jsonPath("$.xacSuatTheoFold.length()").value(5))
 			.andExpect(jsonPath("$.chuYVung.LU").value(0.25))
 			.andExpect(jsonPath("$.canhBao[0]").value("Cảnh báo thử"))
-			// PG không có ngưỡng, không có kết luận dương/âm
 			.andExpect(jsonPath("$.pLamSang").doesNotExist())
 			.andExpect(jsonPath("$.ketLuanCuoi").doesNotExist())
-			.andExpect(jsonPath("$.nguongGhep").doesNotExist())
 			.andExpect(jsonPath("$.modelName").value("PG ketqua"))
 			.andExpect(jsonPath("$.modelVersion").value("abc123def456"))
 			.andExpect(jsonPath("$.experimental").value(true))
@@ -183,7 +187,7 @@ class PredictionApiIntegrationTest {
 		assertThat(LAST_PATH.get()).isEqualTo("/predict/pg");
 		assertThat(WELL_FORMED).isTrue();
 		assertThat(LAST_BODY.get()).contains("\"gioitinh\":\"Nam\"").contains("\"namsinh\":1975")
-			.contains("\"tinh\":\"Thai Nguyen\"");
+			.doesNotContain("\"tinh\"");
 
 		authed(get("/api/predictions/" + id), me.token(), null)
 			.andExpect(status().isOk())
@@ -224,6 +228,10 @@ class PredictionApiIntegrationTest {
 			.andExpect(jsonPath("$.status").value("SUCCESS"))
 			.andExpect(jsonPath("$.coAnh").value(false))
 			.andExpect(jsonPath("$.xacSuat").value(0.03))
+			.andExpect(jsonPath("$.nguong").value(0.0631))
+			.andExpect(jsonPath("$.baoNguyCo").value(false))
+			.andExpect(jsonPath("$.xacSuatLamSang").doesNotExist())
+			.andExpect(jsonPath("$.xacSuatAnh").doesNotExist())
 			.andExpect(jsonPath("$.chuYVung").doesNotExist())
 			.andExpect(jsonPath("$.canhBao").isEmpty())
 			.andExpect(jsonPath("$.image").doesNotExist())
@@ -238,36 +246,47 @@ class PredictionApiIntegrationTest {
 	}
 
 	@Test
-	void imageWithOnlyTinhIsAccepted() throws Exception {
+	void imageOnlyIsAccepted() throws Exception {
 		String token = register("Người Thử Chỉ Ảnh").token();
-		submit(token, "{\"lamSang\":{\"tinh\":\"Hai Duong\"}}", png(300, 300))
+		submit(token, null, png(300, 300))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.status").value("SUCCESS"))
 			.andExpect(jsonPath("$.coAnh").value(true))
-			.andExpect(jsonPath("$.lamSang.tinh").value("Hai Duong"));
+			.andExpect(jsonPath("$.baoNguyCo").value(true));
 		assertThat(LAST_PATH.get()).isEqualTo("/predict/pg");
 		assertThat(WELL_FORMED).isTrue();
 	}
 
 	@Test
-	void tinhIsRequiredAndMustBeOneOfFive() throws Exception {
+	void tinhIsRejectedAsNotAModelField() throws Exception {
 		String token = register("Người Thử Tỉnh").token();
 		int before = CALLS.get();
-		// Ảnh mà không gửi lâm sàng → thiếu tỉnh
-		submit(token, null, png(300, 300))
+		submit(token, "{\"lamSang\":{\"tinh\":\"Thai Nguyen\",\"ho\":\"Co\"}}", null)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").exists());
-		submit(token, "{\"lamSang\":{\"ho\":\"Co\"}}", null)
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").exists());
-		submit(token, "{\"lamSang\":{\"tinh\":\"Ha Noi\",\"ho\":\"Co\"}}", null)
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").exists());
-		submit(token, "{\"lamSang\":{\"tinh\":\"Thái Nguyên\",\"ho\":\"Co\"}}", null)
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").exists());
+			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").value("Trường không có trong mô hình."));
 		assertThat(CALLS.get()).isEqualTo(before);
+	}
+
+	@Test
+	void inconsistentLabelFromServiceIsBadResponseAndNotSaved() throws Exception {
+		String token = register("Người Thử Nhãn Sai").token();
+		MODE.set("badlabel");
+		submit(token, "{\"lamSang\":%s}".formatted(LAM_SANG), null)
+			.andExpect(status().isBadGateway())
+			.andExpect(jsonPath("$.code").value("PREDICT_BAD_RESPONSE"));
+		authed(get("/api/predictions"), token, null).andExpect(jsonPath("$.totalElements").value(0));
+	}
+
+	@Test
+	void codebookLabelsTheModelDidNotLearnAreAccepted() throws Exception {
+		String token = register("Người Thử Codebook").token();
+		submit(token, "{\"lamSang\":{\"ho\":\"Co\",\"loaidom\":\"Dom mau\",\"go\":\"Go vang\"}}", null)
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.status").value("SUCCESS"));
+		submit(token, "{\"lamSang\":{\"loaidom\":\"Dom xanh\"}}", null)
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fieldErrors['lamSang.loaidom']").exists());
 	}
 
 	@Test
@@ -275,18 +294,16 @@ class PredictionApiIntegrationTest {
 		String token = register("Người Thử Mã Sai").token();
 		int before = CALLS.get();
 
-		submit(token, "{\"lamSang\":{\"ho\":\"Có\",\"fvctt\":\"abc\",\"tinh\":\"x\"}}", null)
+		submit(token, "{\"lamSang\":{\"ho\":\"Có\",\"fvctt\":\"abc\"}}", null)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fieldErrors['lamSang.ho']").exists())
-			.andExpect(jsonPath("$.fieldErrors['lamSang.fvctt']").exists())
-			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").exists());
+			.andExpect(jsonPath("$.fieldErrors['lamSang.fvctt']").exists());
 		// Trường cũ của New Way (fvc) và trường mô hình tự tính (bmi) → bị từ chối
-		submit(token, "{\"lamSang\":{\"tinh\":\"Phu Yen\",\"fvc\":\"3\",\"bmi\":22}}", null)
+		submit(token, "{\"lamSang\":{\"fvc\":\"3\",\"bmi\":22}}", null)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fieldErrors['lamSang.fvc']").value("Trường không có trong mô hình."))
-			.andExpect(jsonPath("$.fieldErrors['lamSang.bmi']").exists())
-			.andExpect(jsonPath("$.fieldErrors['lamSang.tinh']").doesNotExist());
-		submit(token, "{\"lamSang\":{\"tinh\":\"Phu Yen\",\"ho\":{\"x\":1}}}", null)
+			.andExpect(jsonPath("$.fieldErrors['lamSang.bmi']").exists());
+		submit(token, "{\"lamSang\":{\"ho\":{\"x\":1}}}", null)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fieldErrors['lamSang.ho']").exists());
 		submit(token, "{\"lamSang\":[1,2]}", null)
@@ -295,12 +312,12 @@ class PredictionApiIntegrationTest {
 		submit(token, "{\"examDate\":\"2999-01-01\",\"lamSang\":%s}".formatted(LAM_SANG), null)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fieldErrors.examDate").exists());
-		// Không có ảnh, lâm sàng chỉ có tỉnh
-		submit(token, "{\"lamSang\":{\"tinh\":\"Phu Yen\",\"ho\":\"\"}}", null)
+		// Không có ảnh, lâm sàng toàn ô trống
+		submit(token, "{\"lamSang\":{\"ho\":\"\"}}", null)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("EMPTY_SUBMISSION"));
 		// Tệp không phải ảnh
-		submit(token, "{\"lamSang\":{\"tinh\":\"Phu Yen\"}}", "not an image".getBytes(StandardCharsets.UTF_8))
+		submit(token, "{\"lamSang\":{\"ho\":\"Co\"}}", "not an image".getBytes(StandardCharsets.UTF_8))
 			.andExpect(status().is4xxClientError());
 
 		assertThat(CALLS.get()).isEqualTo(before);
@@ -308,24 +325,37 @@ class PredictionApiIntegrationTest {
 	}
 
 	@Test
-	void serviceErrorsAreStoredAsFailedAndRetryUpdatesTheSameRow() throws Exception {
+	void onlyTimeoutsAreStoredAsFailedAndRetryUpdatesTheSameRow() throws Exception {
 		String token = register("Người Thử Lỗi").token();
+		String data = "{\"lamSang\":%s}".formatted(LAM_SANG);
 
-		MODE.set("error500");
-		String id = JsonPath.read(submit(token, "{\"lamSang\":%s}".formatted(LAM_SANG), png(300, 300))
+		// Lỗi khác hết giờ: không tạo lượt nào, trả lỗi để gửi lại
+		assertNotSaved(token, data, "error500", 503, "PREDICT_UNAVAILABLE");
+		assertNotSaved(token, data, "garbage", 502, "PREDICT_BAD_RESPONSE");
+		assertNotSaved(token, data, "noversion", 502, "PREDICT_BAD_RESPONSE");
+		assertNotSaved(token, data, "reject400", 400, "PREDICT_IMAGE_REJECTED");
+		assertNotSaved(token, data, "reject422", 400, "PREDICT_INVALID_INPUT");
+		authed(get("/api/predictions"), token, null).andExpect(jsonPath("$.totalElements").value(0));
+
+		// Hết giờ chờ: lượt FAILED (nhãn "Bị lỗi"), có ảnh để thử lại
+		MODE.set("slow");
+		String id = JsonPath.read(submit(token, data, png(300, 300))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.status").value("FAILED"))
-			.andExpect(jsonPath("$.errorCode").value("PREDICT_UNAVAILABLE"))
+			.andExpect(jsonPath("$.errorCode").value("PREDICT_TIMEOUT"))
 			.andExpect(jsonPath("$.xacSuat").doesNotExist())
 			.andExpect(jsonPath("$.canhBao").doesNotExist())
 			.andExpect(jsonPath("$.image.contentType").value("image/png"))
 			.andReturn().getResponse().getContentAsString(), "$.id");
 
 		assertRetryFails(token, id, "slow", "PREDICT_TIMEOUT");
-		assertRetryFails(token, id, "garbage", "PREDICT_BAD_RESPONSE");
-		assertRetryFails(token, id, "noversion", "PREDICT_BAD_RESPONSE");
-		assertRetryFails(token, id, "reject400", "PREDICT_IMAGE_REJECTED");
-		assertRetryFails(token, id, "reject422", "PREDICT_INVALID_INPUT");
+		// Thử lại gặp lỗi khác: trả lỗi, dòng giữ nguyên
+		MODE.set("error500");
+		authed(post("/api/predictions/" + id + "/retry"), token, null)
+			.andExpect(status().isServiceUnavailable())
+			.andExpect(jsonPath("$.code").value("PREDICT_UNAVAILABLE"));
+		authed(get("/api/predictions/" + id), token, null)
+			.andExpect(jsonPath("$.errorCode").value("PREDICT_TIMEOUT"));
 
 		// Service chạy lại bình thường → thành công trên chính dòng đó (ảnh đọc lại từ đĩa)
 		MODE.set("ok");
@@ -372,6 +402,13 @@ class PredictionApiIntegrationTest {
 			.andExpect(jsonPath("$.id").value(id))
 			.andExpect(jsonPath("$.status").value("FAILED"))
 			.andExpect(jsonPath("$.errorCode").value(code));
+	}
+
+	private void assertNotSaved(String token, String data, String mode, int status, String code) throws Exception {
+		MODE.set(mode);
+		submit(token, data, png(300, 300))
+			.andExpect(status().is(status))
+			.andExpect(jsonPath("$.code").value(code));
 	}
 
 	private ResultActions submit(String token, String data, byte[] image) throws Exception {
@@ -431,6 +468,8 @@ class PredictionApiIntegrationTest {
 			case "reject422" -> respond(exchange, 422, "{\"code\":\"INVALID_INPUT\",\"message\":\"x\"}", true);
 			case "garbage" -> respond(exchange, 200, "{\"xac_suat\":1.7,\"co_anh\":true}", true);
 			case "noversion" -> respond(exchange, 200, ok, false);
+			// xac_suat 0.03 < ngưỡng 0.0631 mà lại báo Có nguy cơ
+			case "badlabel" -> respond(exchange, 200, ok.replace("\"bao_nguy_co\":false", "\"bao_nguy_co\":true"), true);
 			default -> respond(exchange, 200, ok, true);
 		}
 	}

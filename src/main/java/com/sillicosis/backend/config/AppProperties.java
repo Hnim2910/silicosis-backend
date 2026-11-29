@@ -54,7 +54,7 @@ public record AppProperties(@DefaultValue Jwt jwt, @DefaultValue Security securi
 	 * @param timeout thời gian chờ phản hồi (CPU mất khoảng 4 giây một ảnh)
 	 */
 	public record Predict(@DefaultValue("true") boolean enabled,
-			@DefaultValue("http://localhost:8001") String baseUrl, @DefaultValue("30s") Duration timeout,
+			@DefaultValue("http://localhost:8001") String baseUrl, @DefaultValue("45s") Duration timeout,
 			@DefaultValue("3s") Duration connectTimeout) {
 	}
 

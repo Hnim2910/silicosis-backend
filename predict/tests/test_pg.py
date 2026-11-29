@@ -7,9 +7,11 @@ from PIL import Image
 
 from conftest import FAKE_PG, fake_xray, needs_pg, needs_pg_image
 
-KEYS = {"nhan", "xac_suat", "xac_suat_theo_fold", "co_anh", "tinh", "chu_y_vung", "qa_anh", "canh_bao",
-        "canh_bao_dau_vao", "disclaimer", "experimental", "mo_hinh", "model_name", "model_version"}
+KEYS = {"nhan", "xac_suat", "xac_suat_theo_fold", "co_anh", "nhom", "nguong", "bao_nguy_co", "chu_y_vung", "qa_anh",
+        "canh_bao", "canh_bao_dau_vao", "disclaimer", "experimental", "mo_hinh", "model_name", "model_version",
+        "xac_suat_lam_sang", "nguong_lam_sang", "xac_suat_anh"}
 REG = {"RU", "RM", "RL", "LU", "LM", "LL"}
+NGUONG = {"co_phim": 0.1627, "khong_phim": 0.0631}  # cau_hinh_chung.json bản PG-noctx
 
 
 def _pg(client, rec, data=None, name="x.png", ctype="image/png"):
@@ -35,9 +37,12 @@ def test_pg_clinical_only(client_pg_only):
     assert set(b) == KEYS
     assert 0 <= b["xac_suat"] <= 1 and len(b["xac_suat_theo_fold"]) == 5
     assert b["co_anh"] is False and b["chu_y_vung"] is None and b["qa_anh"] is None
-    assert b["tinh"] == "Thai Nguyen" and b["experimental"] is True and b["canh_bao_dau_vao"] == []
+    assert b["experimental"] is True and b["canh_bao_dau_vao"] == []
+    assert b["nhom"] == "khong_phim" and b["nguong"] == NGUONG["khong_phim"]
+    assert b["bao_nguy_co"] is (b["xac_suat"] >= b["nguong"])
+    # Điểm phụ chỉ có khi kèm ảnh.
+    assert b["xac_suat_lam_sang"] is None and b["nguong_lam_sang"] is None and b["xac_suat_anh"] is None
     assert b["disclaimer"] == "Kết quả thử nghiệm, không thay thế chẩn đoán của bác sĩ."
-    assert not any("nguong" in k or "ket_luan" in k or "bao_nguy_co" in k for k in b)  # không ngưỡng, không nhãn
     assert r.headers["x-model-name"] == "PG ketqua" and r.headers["x-model-version"] == b["model_version"]
 
 
@@ -53,8 +58,8 @@ def test_pg_matches_direct_call(client_pg_only):
 
 
 @needs_pg
-def test_pg_only_tinh(client_pg_only):
-    r = _pg(client_pg_only, {"tinh": "Hai Duong"})
+def test_pg_empty_record(client_pg_only):
+    r = _pg(client_pg_only, {})
     assert r.status_code == 200 and 0 <= r.json()["xac_suat"] <= 1
 
 
@@ -66,14 +71,15 @@ def test_pg_decimal_comma_equals_dot(client_pg_only):
 
 
 @needs_pg
-@pytest.mark.parametrize("rec,err", [({}, "REQUIRED"), ({"tinh": ""}, "REQUIRED"), ({"tinh": "Ha Noi"}, "INVALID_CATEGORY"),
-                                     ({"tinh": "Thái Nguyên"}, "INVALID_CATEGORY"), ({"tinh": "thai nguyen"}, "INVALID_CATEGORY"),
-                                     ({"tinh": 1}, "INVALID_CATEGORY")])
-def test_pg_bad_tinh_422(client_pg_only, rec, err):
-    r = _pg(client_pg_only, {**{k: v for k, v in FAKE_PG.items() if k != "tinh"}, **rec})
-    assert r.status_code == 422 and r.json()["code"] == "INVALID_INPUT"
-    e = r.json()["errors"][0]
-    assert e["field"] == "tinh" and e["error"] == err and len(e["allowed"]) == 5
+@pytest.mark.parametrize("tinh", ["Thai Nguyen", "Ha Noi", "", 1])
+def test_pg_tinh_ignored(client_pg_only, tinh):
+    """Bản noctx: tỉnh (kể cả sai) không đổi điểm, chỉ cảnh báo."""
+    base = _pg(client_pg_only, FAKE_PG).json()
+    r = _pg(client_pg_only, {**FAKE_PG, "tinh": tinh})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["xac_suat"] == base["xac_suat"]
+    assert {"field": "tinh", "error": "UNKNOWN_FIELD_IGNORED"}.items() <= b["canh_bao_dau_vao"][0].items()
 
 
 @needs_pg
@@ -108,7 +114,7 @@ def test_pg_unrecognized_category_warns(client_pg_only):
 @needs_pg
 def test_schema(client_pg_only):
     b = client_pg_only.get("/schema").json()
-    assert b["required"] == ["tinh"] and len(b["tinh"]) == 5
+    assert b["required"] == [] and "tinh" not in b and b["nguong"] == NGUONG
     assert b["kind"]["namsinh"] == "so" and b["kind"]["cviec"] == "chu" and b["levels"]["gioitinh"] == ["Nam", "Nu"]
     assert "bmi" in b["derived"] and "bmi" not in b["kind"] and "tinh" not in b["kind"]
 
@@ -119,8 +125,13 @@ def test_pg_with_image(client_pg_only):
     assert r.status_code == 200, r.text
     b = r.json()
     assert set(b) == KEYS and b["co_anh"] is True and 0 <= b["xac_suat"] <= 1
+    assert b["nhom"] == "co_phim" and b["nguong"] == NGUONG["co_phim"]
+    assert b["bao_nguy_co"] is (b["xac_suat"] >= b["nguong"])
     assert set(b["chu_y_vung"]) == REG
     assert {"dao_am", "du_phoi", "vung_rong"} <= set(b["qa_anh"])
+    assert 0 <= b["xac_suat_anh"] <= 1 and b["nguong_lam_sang"] == NGUONG["khong_phim"]
+    # Điểm lâm sàng = đúng điểm của lượt chỉ lâm sàng với cùng thông tin.
+    assert b["xac_suat_lam_sang"] == _pg(client_pg_only, FAKE_PG).json()["xac_suat"]
     assert client_pg_only.get("/health").json()["image_model_loaded"] is True
 
 
@@ -130,14 +141,38 @@ def test_pg_image_matches_direct_call(client_pg_only):
     data = fake_xray((400, 400), "PNG", mode="I;16")
     clean, _, _ = m.schema.clean(FAKE_PG)
     direct = m.mh.du_doan(clean, anh=Image.open(io.BytesIO(data)))
+    only_image = m.mh.du_doan({}, anh=Image.open(io.BytesIO(data)))
     b = _pg(client_pg_only, FAKE_PG, data).json()
     assert b["xac_suat"] == direct["xac_suat"] and b["qa_anh"] == direct["qa_anh"]
+    # Điểm X-quang thử nghiệm: dùng lại đặc trưng ảnh đã tính, ra đúng như gọi thẳng với lâm sàng trống.
+    assert b["xac_suat_anh"] == only_image["xac_suat"]
 
 
 @needs_pg_image
-def test_pg_image_low_film_province_warns(client_pg_only):
+def test_pg_image_no_province_warning(client_pg_only):
     b = _pg(client_pg_only, {**FAKE_PG, "tinh": "Dong Nai"}, fake_xray()).json()
-    assert any("Đồng Nai" in c for c in b["canh_bao"])
+    assert not any("Đồng Nai" in c for c in b["canh_bao"])
+
+
+@pytest.mark.parametrize("dung_tinh,nguong,msg", [
+    (True, {"co_phim": {"nguong": 0.2}, "khong_phim": {"nguong": 0.1}}, "tỉnh"),
+    (False, None, "ngưỡng"),
+    (False, {"co_phim": {"nguong": 0.2}}, "khong_phim"),
+    (False, {"co_phim": {"nguong": 1.5}, "khong_phim": {"nguong": 0.1}}, "co_phim"),
+])
+def test_check_noctx_refuses(dung_tinh, nguong, msg):
+    """Gói còn dùng tỉnh hoặc thiếu / sai ngưỡng -> không nạp (web cần nhãn Có nguy cơ / Nguy cơ thấp)."""
+    from types import SimpleNamespace
+    from app.pg import check_noctx
+    with pytest.raises(ValueError, match=msg):
+        check_noctx(SimpleNamespace(dung_tinh=dung_tinh, nguong=nguong))
+
+
+def test_check_noctx_ok():
+    from types import SimpleNamespace
+    from app.pg import check_noctx
+    mh = SimpleNamespace(dung_tinh=False, nguong={"quy_tac": "x", **{k: {"nguong": v} for k, v in NGUONG.items()}})
+    assert check_noctx(mh) == NGUONG
 
 
 @needs_pg
@@ -186,7 +221,7 @@ def test_schema_not_loaded_503(client_no_model):
 
 @pytest.mark.parametrize("path", ["/predict", "/predict/clinical", "/predict/clinical-image", "/health/pg", "/schema/pg"])
 def test_removed_routes_410(client_no_model, path):
-    r = client_no_model.post(path, json={"tinh": "Thai Nguyen"})
+    r = client_no_model.post(path, json={"gioitinh": "Nam"})
     assert r.status_code == 410 and r.json()["code"] == "ENDPOINT_REMOVED"
 
 

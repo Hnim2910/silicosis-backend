@@ -44,7 +44,7 @@ public class Prediction {
 	@Column(name = "exam_date", nullable = false, updatable = false)
 	private LocalDate examDate;
 
-	/** {tên_cột: giá_trị} theo predict/ml/pg/MO_TA_API.md (có {@code tinh}), đã kèm giới tính/năm sinh chép từ hồ sơ. */
+	/** {tên_cột: giá_trị} theo các cột mô hình PG nhận (không có tỉnh), đã kèm giới tính/năm sinh chép từ hồ sơ. */
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(name = "lam_sang", nullable = false, updatable = false, columnDefinition = "jsonb")
 	private Map<String, Object> lamSang = new LinkedHashMap<>();
@@ -74,9 +74,32 @@ public class Prediction {
 	@Column(name = "error_code", length = 40)
 	private String errorCode;
 
-	/** Xác suất ketqua = 1 (đã hiệu chỉnh). Không có ngưỡng, không có kết luận dương/âm. */
+	/** Xác suất ketqua = 1 (đã hiệu chỉnh). */
 	@Column(name = "xac_suat")
 	private Double xacSuat;
+
+	/** Ngưỡng của nhóm có phim / không phim mà mô hình dùng cho lượt này. */
+	@Column(name = "nguong")
+	private Double nguong;
+
+	/** TRUE = "Có nguy cơ" (xacSuat >= nguong), FALSE = "Nguy cơ thấp". */
+	@Column(name = "bao_nguy_co")
+	private Boolean baoNguyCo;
+
+	/** Chỉ lượt có phim: điểm của cùng mô hình chạy không kèm ảnh (như một lượt chỉ lâm sàng). */
+	@Column(name = "xac_suat_lam_sang")
+	private Double xacSuatLamSang;
+
+	/** Chỉ lượt có phim: ngưỡng của nhóm không phim, để so với {@link #xacSuatLamSang}. */
+	@Column(name = "nguong_lam_sang")
+	private Double nguongLamSang;
+
+	/**
+	 * Chỉ lượt có phim, THỬ NGHIỆM: điểm của cùng mô hình chạy với ảnh và bỏ trống lâm sàng. Mô hình chưa học kiểu đầu
+	 * vào này; không có ngưỡng, chưa được kiểm chứng.
+	 */
+	@Column(name = "xac_suat_anh")
+	private Double xacSuatAnh;
 
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(name = "xac_suat_theo_fold", columnDefinition = "jsonb")
@@ -123,6 +146,12 @@ public class Prediction {
 		status = PredictionStatus.SUCCESS;
 		errorCode = null;
 		xacSuat = r.xacSuat();
+		nguong = r.nguong();
+		baoNguyCo = r.baoNguyCo();
+		boolean film = Boolean.TRUE.equals(r.coAnh());
+		xacSuatLamSang = film ? r.xacSuatLamSang() : null;
+		nguongLamSang = film ? r.nguongLamSang() : null;
+		xacSuatAnh = film ? r.xacSuatAnh() : null;
 		xacSuatTheoFold = List.copyOf(r.xacSuatTheoFold());
 		coAnh = r.coAnh();
 		chuYVung = r.chuYVung() == null ? null : new LinkedHashMap<>(r.chuYVung());
@@ -135,6 +164,11 @@ public class Prediction {
 		status = PredictionStatus.FAILED;
 		errorCode = code;
 		xacSuat = null;
+		nguong = null;
+		baoNguyCo = null;
+		xacSuatLamSang = null;
+		nguongLamSang = null;
+		xacSuatAnh = null;
 		xacSuatTheoFold = null;
 		coAnh = null;
 		chuYVung = null;

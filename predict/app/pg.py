@@ -1,6 +1,8 @@
 """Nạp mô hình PG (ml/pg, chép nguyên PAG/xuat_app_pg) và kiểm tra đầu vào lâm sàng cho PG.
 
-Không sửa file trong gói: MoHinhPG tự kiểm sha256 các file trọng số theo mo_hinh_PG_web/cau_hinh_chung.json.
+Không sửa file trong gói: MoHinhPG tự kiểm sha256 các file trọng số theo <pg_weights>/cau_hinh_chung.json.
+Bản PG-noctx: không dùng tỉnh (`tinh` gửi lên bị bỏ qua kèm cảnh báo) và có ngưỡng riêng cho nhóm có phim / không phim
+(cau_hinh_chung.json -> "nguong"). Service từ chối nạp gói thiếu ngưỡng hoặc còn dùng tỉnh.
 Danh sách cột, kiểu và mức nhận ra đọc thẳng từ fold*/ma_hoa_lam_sang.json (hợp 5 fold).
 
 du_doan_pg.py làm `sys.path.insert(0, DIR)` rồi `from nghe import ...` (tên module chung chung). PG được nạp trong một
@@ -20,8 +22,9 @@ from PIL import Image
 
 PREDICT_DIR = Path(__file__).resolve().parents[1]
 MAX_TEXT = 500
-MODEL_NAME = "PG ketqua: Graph Transformer 6 vùng ảnh + 6 nhóm lâm sàng + tỉnh, khoá 07/11/2026"
-WEIGHTS = "mo_hinh_PG_web"
+MODEL_NAME = "PG ketqua (noctx): Graph Transformer 6 vùng ảnh + 6 nhóm lâm sàng, không dùng tỉnh, ngưỡng theo nhóm phim"
+WEIGHTS = "mo_hinh_PG_noctx_web"
+NHOM = ("co_phim", "khong_phim")
 JOB_COLS = ("cviec", "pxuong", "cviec1", "cviec2")  # chữ nghề tự do -> mô hình tự tính *_lv
 _ISOLATE = ("nghe", "mo_hinh_pg", "xu_ly_anh")
 
@@ -64,8 +67,7 @@ def _match(v, allowed: set[str]) -> bool:
 class PGSchema:
     """Kiểu từng cột: 'so' | 'chu' (chỉ học có ghi / bỏ trống, hoặc chữ nghề) | 'muc' (kèm các mức nhận ra)."""
 
-    def __init__(self, folds: list[dict], tinh_hop_le: list[str]):
-        self.tinh = list(tinh_hop_le)
+    def __init__(self, folds: list[dict]):
         self.kind: dict[str, str] = {}
         self.levels: dict[str, list[str]] = {}
         self.derived = derived = {"bmi", "fev1_fvc"} | {c + "_lv" for c in JOB_COLS}  # mô hình tự tính, ghi đè
@@ -90,16 +92,9 @@ class PGSchema:
     def clean(self, raw: dict) -> tuple[dict, list[dict], list[dict]]:
         """Trả (dict sạch cho du_doan, lỗi chặn -> 422, cảnh báo không chặn). Không đưa giá trị người dùng vào lỗi."""
         out, errs, warns = {}, [], []
-        t = raw.get("tinh")
-        t = t.strip() if isinstance(t, str) else t
-        if t is None or t == "":
-            errs.append({"field": "tinh", "error": "REQUIRED", "allowed": self.tinh})
-        elif not isinstance(t, str) or t not in self.tinh:
-            errs.append({"field": "tinh", "error": "INVALID_CATEGORY", "allowed": self.tinh})
-        else:
-            out["tinh"] = t
         for col, v in raw.items():
-            if col == "tinh":
+            if col == "tinh":  # bản noctx không dùng tỉnh
+                warns.append({"field": col, "error": "UNKNOWN_FIELD_IGNORED"})
                 continue
             if col in self.derived:
                 warns.append({"field": col, "error": "DERIVED_FIELD_IGNORED"})
@@ -135,16 +130,34 @@ class PGSchema:
         return out, errs, warns
 
 
+def check_noctx(mh) -> dict[str, float]:
+    """Gói phải là PG-noctx (không dùng tỉnh) và có ngưỡng trong (0, 1) cho cả hai nhóm; trả {nhom: nguong}."""
+    if mh.dung_tinh:
+        raise ValueError("gói PG còn dùng tỉnh; web chỉ nhận bản PG-noctx")
+    ng = mh.nguong or {}
+    out = {}
+    for n in NHOM:
+        try:
+            v = float((ng.get(n) or {}).get("nguong"))
+        except (TypeError, ValueError):
+            v = math.nan
+        if not 0 < v < 1:
+            raise ValueError(f"gói PG thiếu ngưỡng hợp lệ cho nhóm {n}")
+        out[n] = v
+    return out
+
+
 class PG:
-    def __init__(self, pg_dir: str, biovil_path: str, device: str = "auto"):
+    def __init__(self, pg_dir: str, biovil_path: str, device: str = "auto", weights: str = WEIGHTS):
         self.dir = resolve_dir(pg_dir)
-        cfg_path = self.dir / WEIGHTS / "cau_hinh_chung.json"
+        cfg_path = self.dir / weights / "cau_hinh_chung.json"
         self.model_version = hashlib.sha256(cfg_path.read_bytes()).hexdigest()[:12]
         self.mod, self._xla = _load_isolated(self.dir)  # self.mod: module du_doan_pg riêng của PG
         mod = self.mod
         self.disclaimer = mod.DISCLAIMER
-        self.mh = mod.MoHinhPG(self.dir / WEIGHTS, thiet_bi=None if device == "auto" else device, kiem_tra_sha=True)
-        self.schema = PGSchema(self.mh.folds, self.mh.tinh_hop_le)
+        self.mh = mod.MoHinhPG(self.dir / weights, thiet_bi=None if device == "auto" else device, kiem_tra_sha=True)
+        self.nguong = check_noctx(self.mh)
+        self.schema = PGSchema(self.mh.folds)
         self.biovil = resolve_dir(biovil_path)
         self._lock = threading.Lock()
 
@@ -168,12 +181,31 @@ class PG:
             self._ensure_image()
 
     def predict(self, lam_sang: dict, anh: Image.Image | None = None, warns: list[dict] | None = None) -> dict:
+        """Kèm ảnh: ngoài điểm ghép còn trả
+        - xac_suat_lam_sang: cùng mô hình chạy không kèm ảnh (đúng như một lượt chỉ lâm sàng), so với nguong_lam_sang;
+        - xac_suat_anh: THỬ NGHIỆM, cùng mô hình chạy với ảnh và bỏ trống toàn bộ lâm sàng. Mô hình chưa học kiểu đầu vào
+          này, không có ngưỡng, chưa được kiểm chứng.
+        Ảnh chỉ xử lý một lần (OCR + tách phổi mất ~12 giây); hai điểm phụ dùng lại đặc trưng ảnh, thêm ~0,2 giây."""
+        xs_ls = xs_anh = None
         with self._lock:
-            if anh is not None:
+            if anh is None:
+                r = self.mh.du_doan(lam_sang)
+            else:
                 self._ensure_image()
-            r = self.mh.du_doan(lam_sang, anh=anh)
+                real = self.mh._xu_ly_anh
+                feats = real(anh)
+                self.mh._xu_ly_anh = lambda _anh: feats  # du_doan gọi lại bước xử lý ảnh: trả kết quả đã có
+                try:
+                    r = self.mh.du_doan(lam_sang, anh=anh)
+                    xs_anh = self.mh.du_doan({}, anh=anh)["xac_suat"]
+                finally:
+                    self.mh._xu_ly_anh = real
+                xs_ls = self.mh.du_doan(lam_sang)["xac_suat"]
         return dict(
             nhan=r["nhan"], xac_suat=r["xac_suat"], xac_suat_theo_fold=r["xac_suat_theo_fold"], co_anh=r["co_anh"],
-            tinh=r["tinh"], chu_y_vung=r["chu_y_vung"], qa_anh=r["qa_anh"], canh_bao=r["canh_bao"],
+            nhom=r["nhom"], nguong=r["nguong"], bao_nguy_co=r["bao_nguy_co"],
+            xac_suat_lam_sang=xs_ls, nguong_lam_sang=self.nguong["khong_phim"] if xs_ls is not None else None,
+            xac_suat_anh=xs_anh,
+            chu_y_vung=r["chu_y_vung"], qa_anh=r["qa_anh"], canh_bao=r["canh_bao"],
             canh_bao_dau_vao=warns or [], disclaimer=r["disclaimer"], experimental=r["experimental"],
             mo_hinh=r["mo_hinh"], model_name=MODEL_NAME, model_version=self.model_version)

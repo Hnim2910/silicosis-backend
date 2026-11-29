@@ -55,7 +55,7 @@ app:
   predict:
     enabled: ${PREDICT_ENABLED:true}
     base-url: ${PREDICT_BASE_URL:http://localhost:8001}
-    timeout: ${PREDICT_TIMEOUT:30s}
+    timeout: ${PREDICT_TIMEOUT:45s}
     connect-timeout: ${PREDICT_CONNECT_TIMEOUT:3s}
 
 springdoc:

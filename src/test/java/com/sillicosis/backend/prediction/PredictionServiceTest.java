@@ -78,14 +78,14 @@ class PredictionServiceTest {
 	}
 
 	@Test
-	void birthYearComesFromProfileButSentGenderIsKept() {
+	void birthYearAndGenderComeFromProfile() {
 		user.setGender(Gender.FEMALE);
 		user.setBirthDate(LocalDate.of(1980, 5, 6));
 		Map<String, Object> sent = new LinkedHashMap<>(Map.of("gioitinh", "Nam", "namsinh", 1999, "ho", "Co"));
 
 		Map<String, Object> input = PredictionService.withProfile(sent, user);
 
-		assertThat(input).containsEntry("gioitinh", "Nam").containsEntry("namsinh", 1980).containsEntry("ho", "Co");
+		assertThat(input).containsEntry("gioitinh", "Nu").containsEntry("namsinh", 1980).containsEntry("ho", "Co");
 		assertThat(sent).containsEntry("namsinh", 1999);
 	}
 
@@ -110,20 +110,40 @@ class PredictionServiceTest {
 		blank.put("fvc", null);
 		assertThat(PredictionService.hasValue(blank)).isFalse();
 		assertThat(PredictionService.hasValue(Map.of("fvctt", 3.2))).isTrue();
-		// Chỉ có tỉnh (bắt buộc) chưa tính là có thông tin lâm sàng
-		assertThat(PredictionService.hasValue(Map.of("tinh", "Thai Nguyen"))).isFalse();
 	}
 
 	@Test
-	void disabledPredictionIsStillSavedAsFailed() {
-		PredictionResponse r = service(false).create(user.getId(),
-				new PredictionRequest(null, Map.of("ho", "Co")), null);
+	void disabledPredictionIsRejectedWithoutSaving() {
+		assertThatThrownBy(() -> service(false).create(user.getId(),
+				new PredictionRequest(null, Map.of("ho", "Co")), null))
+			.isInstanceOfSatisfying(ApiException.class, e -> {
+				assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+				assertThat(e.getCode()).isEqualTo("PREDICT_DISABLED");
+			});
+		verify(predictClient, never()).predict(any(), any(), any());
+		verify(predictionRepository, never()).saveAndFlush(any());
+	}
 
+	@Test
+	void timeoutIsSavedAsFailedOtherErrorsAreNot() {
+		when(predictClient.predict(any(), any(), any())).thenThrow(new PredictException(PredictException.TIMEOUT));
+		PredictionResponse r = service(true).create(user.getId(), new PredictionRequest(null, Map.of("ho", "Co")),
+				null);
 		assertThat(r.status()).isEqualTo(PredictionStatus.FAILED);
-		assertThat(r.errorCode()).isEqualTo("PREDICT_DISABLED");
+		assertThat(r.errorCode()).isEqualTo("PREDICT_TIMEOUT");
 		assertThat(r.examDate()).isEqualTo(LocalDate.of(2026, 11, 18));
 		assertThat(r.createdAt()).isEqualTo(NOW);
-		verify(predictClient, never()).predict(any(), any(), any());
+
+		org.mockito.Mockito.clearInvocations(predictionRepository);
+		org.mockito.Mockito.doThrow(new PredictException(PredictException.UNAVAILABLE))
+			.when(predictClient).predict(any(), any(), any());
+		assertThatThrownBy(() -> service(true).create(user.getId(),
+				new PredictionRequest(null, Map.of("ho", "Co")), null))
+			.isInstanceOfSatisfying(ApiException.class, e -> {
+				assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+				assertThat(e.getCode()).isEqualTo("PREDICT_UNAVAILABLE");
+			});
+		verify(predictionRepository, never()).saveAndFlush(any());
 	}
 
 	@Test

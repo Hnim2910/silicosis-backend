@@ -179,7 +179,7 @@ class PredictionServiceTest {
 		ok.setUserId(user.getId());
 		ok.setStatus(PredictionStatus.SUCCESS);
 		when(predictionRepository.findByIdAndDeletedAtIsNull(ok.getId())).thenReturn(Optional.of(ok));
-		assertThatThrownBy(() -> service(true).retry(user.getId(), false, ok.getId()))
+		assertThatThrownBy(() -> service(true).retry(user.getId(), ok.getId()))
 			.isInstanceOfSatisfying(ApiException.class,
 					e -> assertThat(e.getCode()).isEqualTo("PREDICTION_NOT_FAILED"));
 
@@ -188,7 +188,7 @@ class PredictionServiceTest {
 		failed.setUserId(user.getId());
 		failed.setStatus(PredictionStatus.FAILED);
 		when(predictionRepository.findByIdAndDeletedAtIsNull(failed.getId())).thenReturn(Optional.of(failed));
-		assertThatThrownBy(() -> service(false).retry(user.getId(), false, failed.getId()))
+		assertThatThrownBy(() -> service(false).retry(user.getId(), failed.getId()))
 			.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("PREDICT_DISABLED"));
 	}
 
@@ -200,7 +200,7 @@ class PredictionServiceTest {
 		other.setStatus(PredictionStatus.SUCCESS);
 		when(predictionRepository.findByIdAndDeletedAtIsNull(other.getId())).thenReturn(Optional.of(other));
 
-		assertThatThrownBy(() -> service(true).get(user.getId(), false, other.getId()))
+		assertThatThrownBy(() -> service(true).get(user.getId(), other.getId()))
 			.isInstanceOfSatisfying(ApiException.class, e -> {
 				assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
 				assertThat(e.getCode()).isEqualTo("PREDICTION_NOT_FOUND");

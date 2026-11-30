@@ -20,6 +20,7 @@ import com.sillicosis.backend.common.ApiException;
 import com.sillicosis.backend.common.PageResponse;
 import com.sillicosis.backend.common.PhoneNumbers;
 import com.sillicosis.backend.common.InvalidFieldsException;
+import com.sillicosis.backend.user.dto.AccountResponse;
 import com.sillicosis.backend.user.dto.ChangePasswordRequest;
 import com.sillicosis.backend.user.dto.CreateUserRequest;
 import com.sillicosis.backend.user.dto.UpdateProfileRequest;
@@ -84,18 +85,19 @@ public class UserService {
 	// ---------- Quản trị ----------
 
 	@Transactional(readOnly = true)
-	public PageResponse<UserResponse> list(Role role, String query, Pageable pageable) {
-		return PageResponse.of(userRepository.findAll(filter(role, query), pageable), UserResponse::from);
+	public PageResponse<AccountResponse> list(Role role, String query, Pageable pageable) {
+		var now = clock.instant();
+		return PageResponse.of(userRepository.findAll(filter(role, query), pageable), u -> AccountResponse.from(u, now));
 	}
 
 	@Transactional(readOnly = true)
-	public UserResponse get(UUID id) {
-		return UserResponse.from(userAccounts.getActive(id));
+	public AccountResponse get(UUID id) {
+		return AccountResponse.from(userAccounts.getActive(id), clock.instant());
 	}
 
 	/** Tài khoản USER (bệnh nhân) mới, kèm mã bệnh nhân. */
 	@Transactional
-	public UserResponse create(UUID actorId, CreateUserRequest req) {
+	public AccountResponse create(UUID actorId, CreateUserRequest req) {
 		String email = UserAccounts.normalizeEmail(req.email());
 		String phone = PhoneNumbers.normalize(req.phone());
 		userAccounts.ensureUnique(email, phone, null);
@@ -107,12 +109,12 @@ public class UserService {
 		user.setRole(Role.USER);
 		userAccounts.assignPatientCode(user);
 		userRepository.saveAndFlush(user);
-		return UserResponse.from(user);
+		return AccountResponse.from(user, clock.instant());
 	}
 
 	/** Khoá/mở khoá. Mở khoá cũng xoá khoá tạm do đăng nhập sai. */
 	@Transactional
-	public UserResponse updateStatus(UUID actorId, UUID id, boolean enabled) {
+	public AccountResponse updateStatus(UUID actorId, UUID id, boolean enabled) {
 		forbidSelf(actorId, id);
 		User user = userAccounts.getActive(id);
 		user.setEnabled(enabled);
@@ -123,7 +125,7 @@ public class UserService {
 			tokenService.revokeAll(id);
 		}
 		userRepository.flush();
-		return UserResponse.from(user);
+		return AccountResponse.from(user, clock.instant());
 	}
 
 	/**

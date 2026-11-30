@@ -83,6 +83,10 @@ public class User {
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
+	/** Lần đăng nhập thành công gần nhất; null nếu chưa từng đăng nhập. */
+	@Column(name = "last_login_at")
+	private Instant lastLoginAt;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;

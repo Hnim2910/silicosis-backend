@@ -16,7 +16,7 @@ Tất cả nằm trên **một dòng** của bảng `predictions`.
 - **Không sửa được.** Đổi bất kỳ thông tin nào thì tạo lượt mới.
 - **Model chạy ngay khi gửi.** Lượt chỉ được lưu khi mô hình trả kết quả (`SUCCESS`), hoặc khi quá `PREDICT_TIMEOUT` (mặc định 45 giây): khi đó lượt được lưu với `status = FAILED`, `errorCode = PREDICT_TIMEOUT` (web hiện nhãn "Bị lỗi"). Các lỗi khác của service AI **không tạo lượt nào**, API trả lỗi để người dùng gửi lại (mục 6). Chỉ lượt `FAILED` mới được **thử lại**, và kết quả mới ghi đè ngay trên lượt đó.
 - Nếu người dùng tải lại trang trong lúc chờ, request ở backend vẫn chạy tới khi có kết quả hoặc hết giờ, rồi lưu theo đúng quy tắc trên (web hỏi xác nhận trước khi rời trang).
-- **Quyền:** chủ lượt chẩn đoán hoặc `ADMIN`. Người khác nhận **404** như khi không tồn tại.
+- **Quyền:** chỉ chủ lượt chẩn đoán. Người khác, **kể cả `ADMIN`**, nhận **404** như khi không tồn tại (ADMIN chỉ quản lý tài khoản và xem thống kê tổng hợp, xem [api-auth.md](api-auth.md) mục 7–8).
 - Đây là công cụ **sàng lọc thử nghiệm, không phải chẩn đoán**.
 - **Kết quả = xác suất + ngưỡng + nhãn.** Mô hình trả xác suất đã hiệu chỉnh và ngưỡng sàng lọc của nhóm lượt khám:
 
@@ -34,7 +34,6 @@ Tất cả nằm trên **một dòng** của bảng `predictions`.
 |---|---|---|---|
 | POST | `/api/predictions` | Gửi một lượt chẩn đoán (multipart) | 201 `PredictionResponse` + header `Location` |
 | GET | `/api/predictions?page=0&size=20` | Lượt chẩn đoán của tôi, mới nhất trước | 200 `PageResponse<PredictionResponse>` |
-| GET | `/api/predictions/all?page=0&size=20` | Mọi lượt chẩn đoán (**chỉ ADMIN**) | 200 `PageResponse<PredictionResponse>` |
 | GET | `/api/predictions/{id}` | Chi tiết | 200 `PredictionResponse` |
 | GET | `/api/predictions/{id}/image` | Nội dung ảnh X-quang | 200 `image/png` hoặc `image/jpeg` |
 | POST | `/api/predictions/{id}/retry` | Chạy lại model cho lượt `FAILED` | 200 `PredictionResponse` |

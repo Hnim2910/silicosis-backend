@@ -65,6 +65,7 @@ public class AuthService {
 		user.setPasswordHash(passwordEncoder.encode(req.password()));
 		user.setRole(Role.USER);
 		userAccounts.assignPatientCode(user);
+		user.setLastLoginAt(clock.instant());
 		userRepository.saveAndFlush(user);
 		return tokenService.issueTokens(user);
 	}
@@ -98,6 +99,7 @@ public class AuthService {
 			throw ApiException.forbidden("ACCOUNT_DISABLED", "Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.");
 		}
 		user.clearLoginFailures();
+		user.setLastLoginAt(now);
 		return tokenService.issueTokens(user);
 	}
 

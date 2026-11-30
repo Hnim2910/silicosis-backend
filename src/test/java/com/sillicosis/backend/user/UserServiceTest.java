@@ -21,6 +21,7 @@ import com.sillicosis.backend.auth.TokenService;
 import com.sillicosis.backend.common.InvalidFieldsException;
 import com.sillicosis.backend.user.dto.CreateUserRequest;
 import com.sillicosis.backend.user.dto.UpdateProfileRequest;
+import com.sillicosis.backend.user.dto.AccountResponse;
 import com.sillicosis.backend.user.dto.UserResponse;
 
 /** Tài khoản kiêm hồ sơ bệnh nhân; dữ liệu giả. */
@@ -52,7 +53,7 @@ class UserServiceTest {
 
 	@Test
 	void adminCreatedUserIsAPatientWithCode() {
-		UserResponse created = userService.create(UUID.randomUUID(),
+		AccountResponse created = userService.create(UUID.randomUUID(),
 				new CreateUserRequest("Người Mới", "moi@example.com", null, "MatKhau@123"));
 
 		assertThat(created.role()).isEqualTo(Role.USER);

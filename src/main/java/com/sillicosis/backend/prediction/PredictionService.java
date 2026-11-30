@@ -8,10 +8,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,7 +37,8 @@ import tools.jackson.databind.json.JsonMapper;
  * service chẩn đoán (ảnh mất khoảng 10–20 giây trên CPU) nằm ngoài transaction. Dòng chỉ được ghi khi mô hình trả kết
  * quả (SUCCESS), hoặc khi quá thời gian chờ {@code app.predict.timeout} (FAILED + PREDICT_TIMEOUT, nhãn "Bị lỗi", thử
  * lại được). Các lỗi khác (service không chạy, dữ liệu/ảnh bị từ chối, phản hồi sai) không tạo dòng nào: trả lỗi API
- * để người dùng gửi lại. Quyền: chủ lượt chẩn đoán hoặc ADMIN; người khác nhận 404 như khi không tồn tại.
+ * để người dùng gửi lại. Quyền: chỉ chủ lượt chẩn đoán; người khác, kể cả ADMIN (chỉ quản lý tài khoản và xem thống
+ * kê), nhận 404 như khi không tồn tại.
  */
 @Slf4j
 @Service
@@ -99,6 +97,7 @@ public class PredictionService {
 		}
 		long started = System.nanoTime();
 		runModel(p, image == null ? null : image.bytes());
+		p.setDurationMs(elapsedMs(started));
 
 		String storageKey = null;
 		if (image != null) {
@@ -127,9 +126,9 @@ public class PredictionService {
 	 * Chạy lại model cho một lượt FAILED, ghi đè kết quả trên chính dòng đó. Lượt SUCCESS → 409. Lỗi không phải hết giờ
 	 * → trả lỗi API, dòng giữ nguyên.
 	 */
-	public PredictionResponse retry(UUID actorId, boolean admin, UUID id) {
+	public PredictionResponse retry(UUID actorId, UUID id) {
 		activeUser(actorId);
-		Prediction p = authorized(actorId, admin, id);
+		Prediction p = owned(actorId, id);
 		if (p.getStatus() != PredictionStatus.FAILED) {
 			throw ApiException.conflict("PREDICTION_NOT_FAILED", "Chỉ thử lại được lượt chẩn đoán bị lỗi.");
 		}
@@ -153,6 +152,7 @@ public class PredictionService {
 		else {
 			p.applyFailure(PredictException.IMAGE_UNREADABLE);
 		}
+		p.setDurationMs(elapsedMs(started));
 		p.setUpdatedAt(clock.instant());
 		Prediction saved = predictionRepository.saveAndFlush(p);
 		logResult(saved, started);
@@ -167,23 +167,16 @@ public class PredictionService {
 				p -> PredictionResponse.from(p, owner));
 	}
 
-	/** Mọi lượt chẩn đoán (chỉ ADMIN, kiểm tra ở controller); mỗi phần tử kèm thông tin ngắn của người được khám. */
-	public PageResponse<PredictionResponse> listAll(Pageable pageable) {
-		Page<Prediction> page = predictionRepository.findByDeletedAtIsNull(pageable);
-		Map<UUID, Owner> owners = owners(page.getContent().stream().map(Prediction::getUserId).distinct().toList());
-		return PageResponse.of(page, p -> PredictionResponse.from(p, owners.get(p.getUserId())));
-	}
-
-	public PredictionResponse get(UUID actorId, boolean admin, UUID id) {
+	public PredictionResponse get(UUID actorId, UUID id) {
 		activeUser(actorId);
-		Prediction p = authorized(actorId, admin, id);
+		Prediction p = owned(actorId, id);
 		return PredictionResponse.from(p, owner(userRepository.findById(p.getUserId()).orElse(null)));
 	}
 
 	/** Nội dung ảnh X-quang của lượt chẩn đoán; lượt không có ảnh → 404. */
-	public ImageContent image(UUID actorId, boolean admin, UUID id) {
+	public ImageContent image(UUID actorId, UUID id) {
 		activeUser(actorId);
-		Prediction p = authorized(actorId, admin, id);
+		Prediction p = owned(actorId, id);
 		if (!p.hasImage()) {
 			throw ApiException.notFound("Lượt chẩn đoán này không có ảnh.");
 		}
@@ -191,9 +184,9 @@ public class PredictionService {
 	}
 
 	/** Xoá mềm; tệp ảnh được giữ lại cùng bản ghi (dữ liệu y tế). */
-	public void delete(UUID actorId, boolean admin, UUID id) {
+	public void delete(UUID actorId, UUID id) {
 		activeUser(actorId);
-		Prediction p = authorized(actorId, admin, id);
+		Prediction p = owned(actorId, id);
 		Instant now = clock.instant();
 		p.setDeletedAt(now);
 		p.setUpdatedAt(now);
@@ -315,9 +308,10 @@ public class PredictionService {
 		return lamSang.values().stream().anyMatch(v -> !isBlank(v));
 	}
 
-	private Prediction authorized(UUID actorId, boolean admin, UUID id) {
+	/** Chỉ chủ lượt chẩn đoán; người khác (kể cả ADMIN) nhận 404 như khi không tồn tại. */
+	private Prediction owned(UUID actorId, UUID id) {
 		Prediction p = predictionRepository.findByIdAndDeletedAtIsNull(id).orElseThrow(PredictionService::notFound);
-		if (!admin && !actorId.equals(p.getUserId())) {
+		if (!actorId.equals(p.getUserId())) {
 			throw notFound();
 		}
 		return p;
@@ -339,18 +333,12 @@ public class PredictionService {
 		return new Owner(user.getId(), user.getCode(), user.getFullName());
 	}
 
-	private Map<UUID, Owner> owners(Collection<UUID> userIds) {
-		if (userIds.isEmpty()) {
-			return Map.of();
-		}
-		return userRepository.findAllById(userIds)
-			.stream()
-			.map(this::owner)
-			.collect(Collectors.toMap(Owner::id, Function.identity()));
-	}
-
 	private LocalDate today() {
 		return LocalDate.ofInstant(clock.instant(), clock.getZone());
+	}
+
+	private static int elapsedMs(long started) {
+		return (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - started) / 1_000_000);
 	}
 
 	/** Không log điểm, kết luận, chỉ số lâm sàng hay nội dung ảnh. */

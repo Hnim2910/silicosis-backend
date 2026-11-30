@@ -10,7 +10,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,7 +34,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** Lượt chẩn đoán (mô hình PG, thử nghiệm). Chủ lượt chẩn đoán hoặc ADMIN; người khác nhận 404. */
+/** Lượt chẩn đoán (mô hình PG). Chỉ chủ lượt chẩn đoán; người khác, kể cả ADMIN, nhận 404. */
 @RestController
 @RequestMapping("/api/predictions")
 @RequiredArgsConstructor
@@ -62,24 +61,16 @@ public class PredictionController {
 		return predictionService.listMine(userId(jwt), pageable(page, size));
 	}
 
-	@GetMapping("/all")
-	@PreAuthorize("hasRole('ADMIN')")
-	@Operation(summary = "Mọi lượt chẩn đoán (ADMIN), mới nhất trước; mỗi phần tử có user {id, code, fullName}")
-	public PageResponse<PredictionResponse> listAll(@RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "20") int size) {
-		return predictionService.listAll(pageable(page, size));
-	}
-
 	@GetMapping("/{id}")
 	@Operation(summary = "Chi tiết một lượt chẩn đoán")
 	public PredictionResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-		return predictionService.get(userId(jwt), isAdmin(jwt), id);
+		return predictionService.get(userId(jwt), id);
 	}
 
 	@GetMapping("/{id}/image")
 	@Operation(summary = "Tải ảnh X-quang của lượt chẩn đoán; không có ảnh → 404")
 	public ResponseEntity<byte[]> image(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-		ImageContent content = predictionService.image(userId(jwt), isAdmin(jwt), id);
+		ImageContent content = predictionService.image(userId(jwt), id);
 		return ResponseEntity.ok()
 			.contentType(MediaType.parseMediaType(content.contentType()))
 			.header(HttpHeaders.CACHE_CONTROL, "private, no-store")
@@ -91,23 +82,19 @@ public class PredictionController {
 	@Operation(summary = "Chạy lại model cho lượt bị lỗi (FAILED), ghi đè kết quả trên chính lượt đó. Lượt đã thành công"
 			+ " → 409 PREDICTION_NOT_FAILED; tắt chẩn đoán → 503 PREDICT_DISABLED")
 	public PredictionResponse retry(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-		return predictionService.retry(userId(jwt), isAdmin(jwt), id);
+		return predictionService.retry(userId(jwt), id);
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	@Operation(summary = "Xoá mềm lượt chẩn đoán")
 	public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-		predictionService.delete(userId(jwt), isAdmin(jwt), id);
+		predictionService.delete(userId(jwt), id);
 	}
 
 	private static Pageable pageable(int page, int size) {
 		return PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
 				Sort.by(Sort.Direction.DESC, "examDate", "createdAt"));
-	}
-
-	private static boolean isAdmin(Jwt jwt) {
-		return "ADMIN".equals(jwt.getClaimAsString("role"));
 	}
 
 	private static UUID userId(Jwt jwt) {

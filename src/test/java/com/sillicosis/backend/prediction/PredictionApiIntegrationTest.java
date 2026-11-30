@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -372,22 +371,40 @@ class PredictionApiIntegrationTest {
 	}
 
 	@Test
-	void adminListsAllPredictionsWithOwnerSummary() throws Exception {
-		String token = register("Người Thử Danh Sách").token();
+	void adminCannotReadScreeningsButSeesAggregateStats() throws Exception {
+		String token = register("Người Thử Thống Kê").token();
 		String id = JsonPath.read(submit(token, "{\"lamSang\":%s}".formatted(LAM_SANG), null)
 			.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 
 		String admin = adminToken();
-		String list = authed(get("/api/predictions/all?size=100"), admin, null)
-			.andExpect(status().isOk())
-			.andReturn().getResponse().getContentAsString();
-		String base = "$.content[?(@.id == '%s')]".formatted(id);
-		assertThat(JsonPath.<List<String>>read(list, base + ".user.fullName")).containsExactly("Người Thử Danh Sách");
-		assertThat(JsonPath.<List<String>>read(list, base + ".user.code")).singleElement()
-			.asString().startsWith("BN-");
-		authed(get("/api/predictions/" + id), admin, null).andExpect(status().isOk());
+		// Quản trị viên không đọc, chạy lại hay xoá được lượt chẩn đoán của người khác: 404 như khi không tồn tại.
+		authed(get("/api/predictions/" + id), admin, null).andExpect(status().isNotFound());
+		authed(get("/api/predictions/" + id + "/image"), admin, null).andExpect(status().isNotFound());
+		authed(post("/api/predictions/" + id + "/retry"), admin, null).andExpect(status().isNotFound());
+		authed(delete("/api/predictions/" + id), admin, null).andExpect(status().isNotFound());
+		authed(get("/api/predictions/" + id), token, null).andExpect(status().isOk());
 
-		authed(get("/api/predictions/all"), token, null).andExpect(status().isForbidden());
+		// Danh sách tài khoản của quản trị viên không có tiểu sử, ngày sinh, giới tính; có lần đăng nhập gần nhất.
+		authed(get("/api/users?size=100"), admin, null)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[0].tieuSu").doesNotExist())
+			.andExpect(jsonPath("$.content[0].birthDate").doesNotExist())
+			.andExpect(jsonPath("$.content[0].gender").doesNotExist())
+			.andExpect(jsonPath("$.content[0].lastLoginAt").exists());
+
+		// Thống kê: chỉ số đếm và thời gian; lượt vừa tạo có thời gian chạy mô hình.
+		String stats = authed(get("/api/admin/stats"), admin, null)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.windowDays").value(30))
+			.andExpect(jsonPath("$.daily.length()").value(7))
+			.andExpect(jsonPath("$.hourly.length()").value(24))
+			.andReturn().getResponse().getContentAsString();
+		assertThat(JsonPath.<Integer>read(stats, "$.predictions.recent")).isPositive();
+		assertThat(JsonPath.<Integer>read(stats, "$.duration.measured")).isPositive();
+		assertThat(JsonPath.<Integer>read(stats, "$.accounts.total")).isGreaterThanOrEqualTo(2);
+		assertThat(stats).doesNotContain("xacSuat").doesNotContain("lamSang").doesNotContain("Người Thử Thống Kê");
+
+		authed(get("/api/admin/stats"), token, null).andExpect(status().isForbidden());
 	}
 
 	// ---------- Tiện ích ----------

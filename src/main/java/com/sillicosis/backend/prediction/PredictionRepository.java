@@ -14,6 +14,4 @@ public interface PredictionRepository extends JpaRepository<Prediction, UUID> {
 
 	Page<Prediction> findByUserIdAndDeletedAtIsNull(UUID userId, Pageable pageable);
 
-	Page<Prediction> findByDeletedAtIsNull(Pageable pageable);
-
 }

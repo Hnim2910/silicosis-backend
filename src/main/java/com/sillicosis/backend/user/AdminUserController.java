@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sillicosis.backend.common.PageResponse;
 import com.sillicosis.backend.user.dto.CreateUserRequest;
 import com.sillicosis.backend.user.dto.UpdateStatusRequest;
-import com.sillicosis.backend.user.dto.UserResponse;
+import com.sillicosis.backend.user.dto.AccountResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -32,7 +32,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** Quản lý người dùng — chỉ ADMIN. */
+/** Quản lý người dùng — chỉ ADMIN. Chỉ trả thông tin tài khoản, không có tiểu sử hay dữ liệu y tế. */
 @RestController
 @RequestMapping("/api/users")
 @PreAuthorize("hasRole('ADMIN')")
@@ -52,7 +52,7 @@ public class AdminUserController {
 
 	@GetMapping
 	@Operation(summary = "Danh sách người dùng (phân trang, lọc theo vai trò / từ khoá email, tên, SĐT)")
-	public PageResponse<UserResponse> list(@RequestParam(required = false) Role role,
+	public PageResponse<AccountResponse> list(@RequestParam(required = false) Role role,
 			@RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "createdAt") SortField sort,
 			@RequestParam(defaultValue = "DESC") Sort.Direction direction) {
@@ -62,21 +62,21 @@ public class AdminUserController {
 
 	@GetMapping("/{id}")
 	@Operation(summary = "Chi tiết một người dùng")
-	public UserResponse get(@PathVariable UUID id) {
+	public AccountResponse get(@PathVariable UUID id) {
 		return userService.get(id);
 	}
 
 	@PostMapping
 	@Operation(summary = "Tạo tài khoản người dùng (kèm hồ sơ bệnh nhân)")
-	public ResponseEntity<UserResponse> create(@AuthenticationPrincipal Jwt jwt,
+	public ResponseEntity<AccountResponse> create(@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestBody CreateUserRequest req) {
-		UserResponse created = userService.create(UserController.userId(jwt), req);
+		AccountResponse created = userService.create(UserController.userId(jwt), req);
 		return ResponseEntity.created(URI.create("/api/users/" + created.id())).body(created);
 	}
 
 	@PatchMapping("/{id}/status")
 	@Operation(summary = "Khoá (enabled=false) hoặc mở khoá (enabled=true) tài khoản")
-	public UserResponse updateStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+	public AccountResponse updateStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
 			@Valid @RequestBody UpdateStatusRequest req) {
 		return userService.updateStatus(UserController.userId(jwt), id, req.enabled());
 	}

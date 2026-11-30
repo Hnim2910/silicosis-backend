@@ -217,10 +217,10 @@ Mỗi OTP chỉ đổi được một lần lấy `resetToken`.
 
 | Method | Path | Body | Thành công |
 |---|---|---|---|
-| GET | `/api/users?role=&q=&page=0&size=20&sort=createdAt&direction=DESC` | — | 200 `PageResponse<UserResponse>` |
-| GET | `/api/users/{id}` | — | 200 `UserResponse` |
-| POST | `/api/users` | `{fullName, email, phone?, password}` | 201 + header `Location`; tạo `USER` kèm mã bệnh nhân |
-| PATCH | `/api/users/{id}/status` | `{"enabled": false}` | 200 `UserResponse` |
+| GET | `/api/users?role=&q=&page=0&size=20&sort=createdAt&direction=DESC` | — | 200 `PageResponse<AccountResponse>` |
+| GET | `/api/users/{id}` | — | 200 `AccountResponse` |
+| POST | `/api/users` | `{fullName, email, phone?, password}` | 201 `AccountResponse` + header `Location`; tạo `USER` kèm mã bệnh nhân |
+| PATCH | `/api/users/{id}/status` | `{"enabled": false}` | 200 `AccountResponse` |
 | DELETE | `/api/users/{id}` | — | 204 (xoá mềm) |
 
 Tham số danh sách:
@@ -230,8 +230,18 @@ Tham số danh sách:
 - `direction`: `ASC` | `DESC`.
 
 ```json
-{ "content": [ ...UserResponse ], "page": 0, "size": 20, "totalElements": 42, "totalPages": 3 }
+{ "content": [ ...AccountResponse ], "page": 0, "size": 20, "totalElements": 42, "totalPages": 3 }
 ```
+
+`AccountResponse` chỉ có thông tin tài khoản, **không có** `birthDate`, `gender`, `tieuSu` (dữ liệu y tế thuộc về người dùng):
+
+```json
+{ "id": "…", "code": "BN-000001", "email": "a@example.com", "phone": null, "fullName": "…", "role": "USER",
+  "enabled": true, "lockedUntil": null, "createdAt": "2026-11-28T03:00:00Z", "lastLoginAt": "2026-11-29T01:15:00Z" }
+```
+
+- `lockedUntil`: đang khoá tạm do đăng nhập sai tới thời điểm này; `null` nếu không khoá.
+- `lastLoginAt`: lần đăng nhập thành công gần nhất (đăng ký cũng tính); `null` nếu chưa từng đăng nhập.
 
 Ràng buộc:
 - ADMIN không tự khoá hoặc tự xoá chính mình → 400 `CANNOT_MODIFY_SELF`.
@@ -240,6 +250,36 @@ Ràng buộc:
 - Xoá mềm: giữ bản ghi cùng hồ sơ và lượt chẩn đoán (dữ liệu y tế), ẩn khỏi mọi API; `GET` sẽ trả 404.
 
 Gọi bằng vai trò khác ADMIN → 403 `FORBIDDEN`.
+
+ADMIN **không** đọc được lượt chẩn đoán, ảnh X-quang hay tiểu sử của người dùng (nhận 404 như người lạ).
+
+### GET `/api/admin/stats` (chỉ `ADMIN`) → 200 `AdminStatsResponse`
+
+Số liệu tổng hợp cho trang Tổng quan của quản trị viên: chỉ tài khoản và hiệu năng hệ thống, không có điểm, nhãn,
+dữ liệu lâm sàng hay ảnh. Ngày và giờ tính theo giờ Việt Nam; cửa sổ thống kê `windowDays` = 30 ngày.
+
+```json
+{
+  "generatedAt": "2026-11-29T10:00:00Z", "windowDays": 30,
+  "accounts": { "total": 14, "recent": 12 },
+  "predictions": { "total": 96, "recent": 8 },
+  "duration": { "measured": 40, "medianMs": 14200, "p95Ms": 18600, "medianWithImageMs": 14500, "medianWithoutImageMs": 380 },
+  "success": { "total": 96, "succeeded": 93, "failed": 3 },
+  "daily": [ { "date": "2026-11-23", "succeeded": 3, "failed": 0 }, … 7 ngày, cũ trước ],
+  "hourly": [ { "hour": 0, "activeUsers": 0, "predictions": 0 }, … 24 khung giờ ]
+}
+```
+
+- `accounts` / `predictions`: tổng (chưa xoá) và số tạo trong `windowDays` ngày qua (`recent`).
+- `duration`: thời gian chạy mô hình (mili giây, cột `predictions.duration_ms`) của các lượt trong cửa sổ; trung vị,
+  phân vị 95 và trung vị theo loại lượt. `null` khi chưa có lượt nào được đo (lượt tạo trước bản này không có số đo).
+- `success`: lượt `SUCCESS` / `FAILED` trong cửa sổ. Lượt `FAILED` chỉ có khi quá thời gian chờ mô hình; các lỗi khác
+  không tạo lượt nên không được đếm.
+- `daily`: 7 ngày gần nhất tính cả hôm nay, theo trạng thái.
+- `hourly`: với mỗi khung giờ, `activeUsers` = số người **khác nhau** có đăng nhập / làm mới phiên trong khung giờ đó
+  (một người nhiều lần trong cùng khung giờ của cùng ngày chỉ tính một), `predictions` = số lượt tạo; cả hai là
+  **trung bình mỗi ngày** trong cửa sổ (tổng chia 30), làm tròn 2 chữ số. Hoạt động lấy theo thời điểm cấp refresh
+  token (đăng nhập, đăng ký, làm mới phiên khoảng 15 phút một lần khi đang dùng).
 
 ## 8. Định dạng lỗi
 

@@ -123,6 +123,10 @@ public class Prediction {
 	@Column(name = "model_version", length = 64)
 	private String modelVersion;
 
+	/** Thời gian chạy mô hình (mili giây), cho thống kê hiệu năng; null với lượt tạo trước khi có cột này. */
+	@Column(name = "duration_ms")
+	private Integer durationMs;
+
 	@Column(name = "created_by", updatable = false)
 	private UUID createdBy;
 

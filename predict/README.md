@@ -39,6 +39,7 @@ Phần tách phổi (PSPNet) do `torchxrayvision` tự tải về `~/.torchxrayv
 | `PG_WEIGHTS` | `mo_hinh_PG_noctx_web` | Thư mục trọng số trong `PG_DIR` |
 | `BIOVIL_PATH` | `ml/pg/biovil_t_image_model_proj_size_128.pt` | File BioViL-T gốc |
 | `PRELOAD_PG_IMAGE` | `true` | `true`: nạp phần xử lý ảnh (PSPNet + BioViL-T + OCR) lúc khởi động. `false`: nạp ở lần gửi ảnh đầu tiên. Nạp lỗi thì PG chỉ lâm sàng vẫn chạy |
+| `CHECK_XRAY` | `true` | `true`: từ chối ảnh hoàn toàn không phải phim X-quang phổi (`400 NOT_CHEST_XRAY`), xem `app/xray_check.py`. Chỉ tắt khi test bằng ảnh giả |
 
 | `DEVICE` | `auto` | `auto` (cuda nếu có) / `cpu` / `cuda` |
 | `MAX_UPLOAD_MB` | `10` | Dung lượng ảnh tối đa |
@@ -49,6 +50,8 @@ Biến cũ `MODEL_PATH`, `THRESHOLD`, `NEW_WAY_DIR`, `PRELOAD_IMAGE_MODEL` khôn
 `app/pg.py` nạp gói PG tách riêng (không thêm `ml/pg` vào `sys.path` chung), để file `nghe.py` của gói không đụng module khác. Test `test_pg_isolated_import` kiểm chuyện này.
 
 ### API PG
+
+**`GET /progress/{request_id}`** trả `{"stage": …}`: bước đang chạy của lượt `/predict/pg` gửi kèm header `X-Request-Id` (`received`, `check`, `ocr`, `features`, `scoring`; `null` khi chưa có). Lưu trong bộ nhớ, tự dọn sau 10 phút, chỉ có tên bước. Mỗi lượt cũng ghi log thời gian từng bước (`PG stages (s): {...}`).
 
 **`GET /health`** trả `{status, model_loaded, image_model_loaded, device, model_version, model_name}` của PG. Kết quả đúng phải có `"model_loaded": true`; `image_model_loaded` = phần xử lý ảnh đã nạp chưa.
 
@@ -88,7 +91,7 @@ Response (số ví dụ):
 - `chu_y_vung`: chỉ có khi gửi ảnh, còn không thì là `null`. Đây là tỉ lệ chú ý của mô hình lên 6 vùng, tổng bằng 1. **Chỉ để tham khảo**, không phải bản đồ tổn thương.
 - `qa_anh`: kết quả kiểm tra ảnh. `null` khi không gửi ảnh.
 - `canh_bao`: các câu tiếng Việt do mô hình sinh, nên hiện nguyên cho người dùng. Ví dụ: không thấy đủ hai phổi; ảnh bị đảo âm bản.
-- `canh_bao_dau_vao`: các trường bị bỏ qua hoặc không nhận ra (xem bảng dưới). Không chặn dự đoán. Spring không lưu trường này, vì Spring đã chặn các trường hợp đó từ trước (xem dưới).
+- `canh_bao_dau_vao`: các trường bị bỏ qua hoặc không nhận ra (xem bảng dưới). Không chặn chẩn đoán. Spring không lưu trường này, vì Spring đã chặn các trường hợp đó từ trước (xem dưới).
 - Header `X-Model-Name: PG ketqua` và `X-Model-Version`: 12 ký tự hex đầu của sha256 file `cau_hinh_chung.json`.
 
 **Kiểm đầu vào.** Lỗi chặn trả 422 `INVALID_INPUT`, kèm `errors[]`. Cảnh báo thì không chặn và nằm trong `canh_bao_dau_vao[]`.
@@ -107,6 +110,7 @@ Response (số ví dụ):
 Lỗi ảnh:
 - `400 INVALID_IMAGE`: ảnh hỏng, hoặc gửi phần `file` rỗng;
 - `400 UNSUPPORTED_FORMAT`;
+- `400 NOT_CHEST_XRAY`: ảnh không phải phim X-quang phổi. **Bước 1 (vài mili giây, trước cả khi chờ lượt khác): ảnh có hơn 5% điểm ảnh mang màu rõ (chênh kênh màu > 30) bị loại ngay.** Bước 2: kiểm tra ngay sau bước tách phổi PSPNet (dùng chung kết quả với mô hình, không tốn thêm thời gian): chặn khi không thấy rõ lá phổi nào (lá phổi "thấy rõ" = chiếm ≥ 2% ảnh và độ chắc trung bình ≥ 0,72), kể cả sau khi thử xoay 90°/270°. Để ảnh sai bị loại nhanh: lượt đầu chạy 2 lần tách phổi (ảnh và ảnh đảo, dùng chung với mô hình); chỉ khi xác suất lá phổi cao nhất ≥ 0,3 và chưa mất quá 15 giây mới thử xoay, mỗi hướng 1 lần tách phổi (không thử âm bản). Log `xray check: not a chest X-ray … PSPNet runs` ghi số lần chạy. Phổi nhỏ, lệch, một bên mờ/mất vẫn được chẩn đoán; phim xoay ngang được nhận kèm cảnh báo. Ngưỡng đo ngày 01/12/2026 trên 400 phim thật + 400 biến thể và 87 ảnh không phải X-quang (`D:/DoAn/handoff/xray-check`): chặn 87/87, chặn nhầm 0/750;
 - `400 FILE_TOO_LARGE`.
 
 Lỗi nạp mô hình:
@@ -117,17 +121,10 @@ Route đã bỏ trả `410 ENDPOINT_REMOVED`: `/predict` (model cũ BioViL-T Set
 
 ### Hướng dẫn cho phía web (form PG)
 
-1. **Tỉnh**: dùng ô chọn, bắt buộc, đúng 5 giá trị. Hiện tên có dấu, gửi chuỗi không dấu:
+Web không gọi thẳng service này; mọi lời gọi qua backend Spring (`POST /api/predictions`). Phần dưới để giữ form khớp
+với mô hình (`sillicosis-web/src/constants/clinicalFields.ts`).
 
-   | Hiển thị | Gửi |
-   |---|---|
-   | Bình Định | `Binh Dinh` |
-   | Đồng Nai | `Dong Nai` |
-   | Hải Dương | `Hai Duong` |
-   | Phú Yên | `Phu Yen` |
-   | Thái Nguyên | `Thai Nguyen` |
-
-   Không cho chọn tỉnh khác. Mô hình chỉ học 5 tỉnh này.
+1. **Không có tỉnh**: bản PG-noctx không dùng tỉnh; gửi `tinh` thì bị bỏ qua kèm cảnh báo (backend còn từ chối hẳn).
 2. **Trường danh mục**:
    - Dùng ô chọn, giá trị gửi lên phải đúng **từng chuỗi** trong bảng mục 4 của [ml/pg/MO_TA_API.md](ml/pg/MO_TA_API.md), hoặc trong `levels` của `GET /schema`. Chuỗi phân biệt hoa thường, và giữ cả dấu ngoặc kép nếu bảng có.
    - Nhãn hiển thị có thể viết có dấu, ví dụ "Có" → gửi `Co`.
@@ -135,9 +132,10 @@ Route đã bỏ trả `410 ENDPOINT_REMOVED`: `/predict` (model cũ BioViL-T Set
    - Bỏ trống thì không gửi, hoặc gửi `null`/`""`.
 3. **Không gửi** `bmi`, `fev1_fvc` và `*_lv`. Mô hình tự tính chúng từ `cao`/`can`, `fev1tt`/`fvctt` và chữ nghề.
 4. **Kết quả**:
-   - Hiện `xac_suat` dạng **phần trăm**, ví dụ `0.312` → "31 %".
+   - Hiện `xac_suat` dạng **phần trăm**, ví dụ `0.312` → "31%", so với `nguong` của nhóm (0,1627 có phim, 0,0631 không phim).
+   - Nhãn theo `bao_nguy_co`: `true` → "Có nguy cơ", `false` → "Nguy cơ thấp". Không dùng "dương tính/âm tính".
+   - Lượt có phim còn có `xac_suat_lam_sang` (so với `nguong_lam_sang`) và `xac_suat_anh` (thử nghiệm, không có ngưỡng).
    - Luôn kèm `disclaimer`, và hiện mọi câu trong `canh_bao`.
-   - **Không** hiện "dương tính/âm tính", "có nguy cơ/nguy cơ thấp" hay bất kỳ ngưỡng nào, cho đến khi ngưỡng PG được duyệt.
 5. **`chu_y_vung`**: nếu hiển thị, ghi rõ nhãn **"tham khảo"** (mức chú ý của mô hình, không phải vị trí tổn thương). Tên vùng: `RU` phổi phải trên, `RM` phải giữa, `RL` phải dưới, `LU` trái trên, `LM` trái giữa, `LL` trái dưới.
 6. **Ảnh**: là tuỳ chọn. Nếu gửi thì giữ bước xác nhận "Đây là phim X-quang ngực thẳng" như trước.
 

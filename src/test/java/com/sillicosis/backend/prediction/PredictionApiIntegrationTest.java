@@ -94,7 +94,7 @@ class PredictionApiIntegrationTest {
 	private static final String LAM_SANG = """
 			{"ho":"Co","fvctt":"3,2","cviec":"cong nhan"}""";
 
-	/** Hành vi của server giả: ok, slow, error500, reject400, reject422, garbage, noversion, badlabel. */
+	/** Hành vi của server giả: ok, slow, error500, reject400, reject422, notxray, garbage, noversion, badlabel. */
 	private static final AtomicReference<String> MODE = new AtomicReference<>("ok");
 
 	private static final AtomicInteger CALLS = new AtomicInteger();
@@ -105,6 +105,9 @@ class PredictionApiIntegrationTest {
 	private static final AtomicReference<String> LAST_PATH = new AtomicReference<>();
 
 	private static final AtomicReference<String> LAST_BODY = new AtomicReference<>();
+
+	/** Header X-Request-Id của lần gọi /predict/pg gần nhất. */
+	private static final AtomicReference<String> LAST_REQUEST_ID = new AtomicReference<>();
 
 	private static final HttpServer SERVER = startServer();
 
@@ -334,6 +337,7 @@ class PredictionApiIntegrationTest {
 		assertNotSaved(token, data, "noversion", 502, "PREDICT_BAD_RESPONSE");
 		assertNotSaved(token, data, "reject400", 400, "PREDICT_IMAGE_REJECTED");
 		assertNotSaved(token, data, "reject422", 400, "PREDICT_INVALID_INPUT");
+		assertNotSaved(token, data, "notxray", 400, "NOT_CHEST_XRAY");
 		authed(get("/api/predictions"), token, null).andExpect(jsonPath("$.totalElements").value(0));
 
 		// Hết giờ chờ: lượt FAILED (nhãn "Bị lỗi"), có ảnh để thử lại
@@ -368,6 +372,44 @@ class PredictionApiIntegrationTest {
 		assertThat(LAST_PATH.get()).isEqualTo("/predict/pg");
 		assertThat(WELL_FORMED).isTrue();
 		authed(get("/api/predictions"), token, null).andExpect(jsonPath("$.totalElements").value(1));
+	}
+
+	@Test
+	void progressOfARunningDiagnosisIsReadableOnlyByItsSender() throws Exception {
+		String token = register("Người Thử Tiến Độ").token();
+		String stranger = register("Người Lạ Tiến Độ").token();
+		String data = "{\"lamSang\":%s}".formatted(LAM_SANG);
+		String requestId = UUID.randomUUID().toString();
+
+		MODE.set("slow"); // mô hình giả trả lời sau 3 giây, quá PREDICT_TIMEOUT (1 giây): có khoảng "đang chạy"
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			var running = executor.submit(() -> submit(token, data, png(300, 300), requestId));
+			String stage = null;
+			for (int i = 0; i < 40 && stage == null; i++) {
+				Thread.sleep(25);
+				String body = authed(get("/api/predictions/progress/" + requestId), token, null)
+					.andExpect(status().isOk())
+					.andReturn().getResponse().getContentAsString();
+				stage = JsonPath.<String>read(body, "$.stage");
+			}
+			assertThat(stage).isEqualTo("ocr");
+			assertThat(LAST_REQUEST_ID.get()).isEqualTo(requestId);
+			// Người khác, mã lạ hoặc mã sai định dạng: không có thông tin, cũng không lỗi
+			authed(get("/api/predictions/progress/" + requestId), stranger, null)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.stage").doesNotExist());
+			authed(get("/api/predictions/progress/" + UUID.randomUUID()), token, null)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.stage").doesNotExist());
+			authed(get("/api/predictions/progress/khong-hop-le-!"), token, null).andExpect(status().isOk());
+			running.get().andExpect(status().isCreated());
+		}
+		finally {
+			executor.shutdownNow();
+		}
+		// Xong rồi thì không còn tiến độ
+		authed(get("/api/predictions/progress/" + requestId), token, null)
+			.andExpect(status().isOk()).andExpect(jsonPath("$.stage").doesNotExist());
+		authed(get("/api/predictions/progress/" + requestId), null, null).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -429,7 +471,14 @@ class PredictionApiIntegrationTest {
 	}
 
 	private ResultActions submit(String token, String data, byte[] image) throws Exception {
+		return submit(token, data, image, null);
+	}
+
+	private ResultActions submit(String token, String data, byte[] image, String requestId) throws Exception {
 		MockMultipartHttpServletRequestBuilder request = multipart("/api/predictions");
+		if (requestId != null) {
+			request.header("X-Request-Id", requestId);
+		}
 		if (data != null) {
 			request.file(new MockMultipartFile("data", "", MediaType.APPLICATION_JSON_VALUE,
 					data.getBytes(StandardCharsets.UTF_8)));
@@ -447,6 +496,7 @@ class PredictionApiIntegrationTest {
 			server.setExecutor(Executors.newCachedThreadPool());
 			server.createContext("/predict/pg", PredictionApiIntegrationTest::handle);
 			server.createContext("/schema", ex -> respond(ex, 200, SCHEMA, true));
+			server.createContext("/progress", ex -> respond(ex, 200, "{\"stage\":\"ocr\"}", false));
 			server.start();
 			return server;
 		}
@@ -459,6 +509,7 @@ class PredictionApiIntegrationTest {
 		CALLS.incrementAndGet();
 		String path = exchange.getRequestURI().getPath();
 		LAST_PATH.set(path);
+		LAST_REQUEST_ID.set(exchange.getRequestHeaders().getFirst("X-Request-Id"));
 		String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 		LAST_BODY.set(request);
 		String type = exchange.getRequestHeaders().getFirst("Content-Type");
@@ -483,6 +534,7 @@ class PredictionApiIntegrationTest {
 			case "error500" -> respond(exchange, 503, "{\"code\":\"MODEL_NOT_LOADED\",\"message\":\"x\"}", true);
 			case "reject400" -> respond(exchange, 400, "{\"code\":\"INVALID_IMAGE\",\"message\":\"x\"}", true);
 			case "reject422" -> respond(exchange, 422, "{\"code\":\"INVALID_INPUT\",\"message\":\"x\"}", true);
+			case "notxray" -> respond(exchange, 400, "{\"code\":\"NOT_CHEST_XRAY\",\"message\":\"x\"}", true);
 			case "garbage" -> respond(exchange, 200, "{\"xac_suat\":1.7,\"co_anh\":true}", true);
 			case "noversion" -> respond(exchange, 200, ok, false);
 			// xac_suat 0.03 < ngưỡng 0.0631 mà lại báo Có nguy cơ

@@ -1,4 +1,4 @@
-# SilicoCare API — Xác thực & Người dùng (giai đoạn 1)
+# SilicoCare API — Xác thực, người dùng, quản trị
 
 Base URL dev: `http://localhost:8080` (đổi bằng `SERVER_PORT` trong `.env`) · Swagger UI: `/swagger-ui.html` · OpenAPI JSON: `/v3/api-docs`
 
@@ -110,7 +110,7 @@ Email và SĐT của tài khoản đã xoá mềm được giải phóng để �
 ### POST `/api/auth/register` → 201 `AuthResponse`
 
 ```json
-{ "fullName": "Nguyễn Văn A", "email": "a@example.com", "phone": "0912345678", "password": "matkhau123" }
+{ "fullName": "Nguyễn Văn A", "email": "a@example.com", "phone": "0912345678", "password": "MatKhau@123" }
 ```
 
 Lỗi: 400 `VALIDATION_FAILED`, 409 `EMAIL_TAKEN` / `PHONE_TAKEN`.
@@ -118,7 +118,7 @@ Lỗi: 400 `VALIDATION_FAILED`, 409 `EMAIL_TAKEN` / `PHONE_TAKEN`.
 ### POST `/api/auth/login` → 200 `AuthResponse`
 
 ```json
-{ "identifier": "a@example.com hoặc 0912345678", "password": "matkhau123" }
+{ "identifier": "a@example.com hoặc 0912345678", "password": "MatKhau@123" }
 ```
 
 | Lỗi | Khi nào |
@@ -181,7 +181,7 @@ Mỗi OTP chỉ đổi được một lần lấy `resetToken`.
 **3. POST `/api/auth/reset-password` → 200**
 
 ```json
-{ "resetToken": "...", "newPassword": "matkhaumoi456" }
+{ "resetToken": "...", "newPassword": "MatKhauMoi@456" }
 ```
 
 - `resetToken` dùng một lần, hiệu lực 15 phút.
@@ -207,7 +207,7 @@ Mỗi OTP chỉ đổi được một lần lấy `resetToken`.
 `PUT /api/users/me/password`:
 
 ```json
-{ "currentPassword": "matkhau123", "newPassword": "matkhaumoi456" }
+{ "currentPassword": "MatKhau@123", "newPassword": "MatKhauMoi@456" }
 ```
 
 - Lỗi: 400 `WRONG_PASSWORD`, 400 `SAME_PASSWORD`.

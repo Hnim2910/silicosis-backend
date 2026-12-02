@@ -36,6 +36,7 @@ Tất cả nằm trên **một dòng** của bảng `predictions`.
 | GET | `/api/predictions?page=0&size=20` | Lượt chẩn đoán của tôi, mới nhất trước | 200 `PageResponse<PredictionResponse>` |
 | GET | `/api/predictions/{id}` | Chi tiết | 200 `PredictionResponse` |
 | GET | `/api/predictions/{id}/image` | Nội dung ảnh X-quang | 200 `image/png` hoặc `image/jpeg` |
+| GET | `/api/predictions/progress/{requestId}` | Bước đang chạy của lượt gửi kèm header `X-Request-Id` (mục 3) | 200 `{"stage": …}` |
 | POST | `/api/predictions/{id}/retry` | Chạy lại model cho lượt `FAILED` | 200 `PredictionResponse` |
 | DELETE | `/api/predictions/{id}` | Xoá mềm | 204 |
 
@@ -67,6 +68,7 @@ Phải có ảnh hoặc ít nhất một giá trị lâm sàng. Nếu không, re
 - **Giới tính:** lấy theo hồ sơ (web khoá ô này): `MALE`/`FEMALE` → `"Nam"`/`"Nu"`, ghi đè giá trị client gửi. Hồ sơ chưa có giới tính (hoặc `OTHER`) thì giữ giá trị client gửi.
 - Tiểu sử (`tieuSu` của hồ sơ) **không** được backend tự chép; web/app điền sẵn vào form rồi gửi trong `lamSang`. Mỗi lượt lưu nguyên `lamSang` của lúc gửi, nên sửa hồ sơ về sau không làm đổi lượt cũ.
 - **Ảnh:**
+  - Service AI kiểm tra ảnh có phải phim X-quang phổi không ngay khi chẩn đoán; không phải thì trả `400 NOT_CHEST_XRAY` và không lưu lượt (mục 6).
   - Định dạng xét theo nội dung tệp, không theo tên.
   - Tối đa 10 MB, cạnh ngắn ≥ 256 px, mỗi chiều ≤ 8000 px.
   - Ảnh được giải mã rồi mã hoá lại để xoá EXIF, lưu ở thư mục `APP_STORAGE_IMAGES_DIR` với tên tệp ngẫu nhiên.
@@ -89,6 +91,13 @@ form.append("data", new Blob([JSON.stringify({ examDate, lamSang })], { type: "a
 if (file) form.append("file", file);
 fetch("/api/predictions", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
 ```
+
+**Tiến độ thật (tuỳ chọn).** Web tạo một mã `requestId` (UUID; 8–64 ký tự chữ, số, gạch ngang) cho mỗi lần gửi, đặt trong
+header `X-Request-Id` của `POST /api/predictions`, rồi trong lúc chờ gọi `GET /api/predictions/progress/{requestId}`
+(khoảng 0,5 giây một lần). Trả `{"stage": "…"}` với `stage` là bước đang chạy: `received` (nhận, kiểm tra dữ liệu),
+`check` (nhận diện ảnh), `ocr` (dò chữ, cắt phổi), `features` (đặc trưng ảnh), `scoring` (tính điểm); lượt không ảnh chỉ có
+`received` và `scoring`. Bước không xác định (chưa có, đã xong, mã lạ hoặc **của người khác**) cho `stage` rỗng và vẫn trả
+200, để không lộ mã nào đang chạy. Chỉ để hiển thị: bỏ header thì chẩn đoán vẫn chạy bình thường.
 
 Thời gian phản hồi phụ thuộc service AI: chỉ lâm sàng khoảng 0,1 giây; có ảnh khoảng 10–20 giây trên CPU (đo trên máy dev: tách phổi PSPNet ~3–7 giây, dò chữ trên phim bằng OCR ~8 giây, phần còn lại không đáng kể). Service xử lý tuần tự từng ảnh, nên hai người gửi ảnh cùng lúc thì người sau phải chờ thêm. Tối đa `PREDICT_TIMEOUT` (45 giây); quá thời gian này lượt được lưu là `FAILED` / `PREDICT_TIMEOUT`.
 
@@ -148,7 +157,7 @@ Ví dụ dưới đây dùng dữ liệu giả:
 - Có kết quả hoặc lại hết giờ: ghi đè trên chính lượt đó (`updatedAt` đổi). Không tạo lượt mới.
 - Lỗi khác của service AI: trả lỗi như khi gửi mới (mục 6), lượt giữ nguyên.
 - Lượt đã `SUCCESS` → 409 `PREDICTION_NOT_FAILED`.
-- Tắt dự đoán (`PREDICT_ENABLED=false`) → 503 `PREDICT_DISABLED`.
+- Tắt chẩn đoán (`PREDICT_ENABLED=false`) → 503 `PREDICT_DISABLED`.
 
 ## 6. Mã lỗi
 
@@ -174,7 +183,8 @@ Ví dụ dưới đây dùng dữ liệu giả:
 |---|---|---|
 | 503 | `PREDICT_UNAVAILABLE` | Không kết nối được service AI, hoặc service trả lỗi 5xx (VD 503 `MODEL_NOT_LOADED`: chưa nạp mô hình PG) |
 | 502 | `PREDICT_BAD_RESPONSE` | Service trả dữ liệu không hợp lệ (xác suất ngoài 0–1, `coAnh`/`nhom` không khớp việc có gửi ảnh, thiếu ngưỡng, `baoNguyCo` không khớp `xacSuat ≥ nguong`, lượt có phim chỉ gửi một phần trong `xac_suat_lam_sang` / `nguong_lam_sang` / `xac_suat_anh`; thiếu cả ba (service bản cũ) thì vẫn nhận, lượt không có các điểm này…) hoặc thiếu `X-Model-Version` |
-| 400 | `PREDICT_IMAGE_REJECTED` | Service từ chối ảnh (lỗi 4xx khác 422) |
+| 400 | `NOT_CHEST_XRAY` | Ảnh hoàn toàn không phải phim X-quang phổi: mô hình tách phổi không thấy rõ lá phổi nào (kể cả khi xoay ảnh). Phổi nhỏ, lệch hay một bên mờ vẫn được chẩn đoán. Web quay về bước chọn ảnh |
+| 400 | `PREDICT_IMAGE_REJECTED` | Service từ chối ảnh vì lý do khác (lỗi 4xx khác 422) |
 | 400 | `PREDICT_INVALID_INPUT` | Service báo lâm sàng sai (422); xảy ra khi backend chưa lấy được `/schema` lúc kiểm |
 
 **Lượt được lưu với `status = FAILED`** (HTTP 201 khi gửi, 200 khi thử lại):

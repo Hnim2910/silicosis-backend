@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from PIL import Image
 
 from . import preprocess
+from .progress import ProgressStore, valid_request_id
 from .config import Settings
 from .errors import PredictError, invalid_image, invalid_input
 from .pg import MODEL_NAME, PG
@@ -33,7 +34,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.pg = None
         start = time.perf_counter()
         try:
-            app.state.pg = PG(settings.pg_dir, settings.biovil_path, settings.device, settings.pg_weights)
+            app.state.pg = PG(settings.pg_dir, settings.biovil_path, settings.device, settings.pg_weights,
+                              check_xray=settings.check_xray)
             log.info("PG loaded on %s, version %s in %.0f ms", app.state.pg.device,
                      app.state.pg.model_version, (time.perf_counter() - start) * 1000)
         except Exception as e:
@@ -98,6 +100,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                               device=m.device if m else None, model_version=m.model_version if m else None,
                               model_name=MODEL_NAME if m else None)
 
+    progress_store = ProgressStore()
+
+    @app.get("/progress/{request_id}")
+    def progress(request_id: str):
+        """Bước đang chạy của một lượt `/predict/pg` (header `X-Request-Id`): received, check, ocr, features, scoring;
+        null khi chưa có lượt đó. Chỉ có tên bước, không có dữ liệu bệnh nhân."""
+        return {"stage": progress_store.stage(request_id) if valid_request_id(request_id) else None}
+
     @app.get("/schema")
     def schema(request: Request):
         """Cột, kiểu và mức mô hình PG nhận ra (không cột nào bắt buộc). `derived` = cột mô hình tự tính (gửi lên bị
@@ -112,6 +122,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """PG: lâm sàng + phim tuỳ chọn. Multipart: `lam_sang` (chuỗi JSON) + `file` (PNG/JPEG, có thể bỏ).
         Trả xác suất đã hiệu chỉnh, ngưỡng của nhóm (có / không phim) và `bao_nguy_co`."""
         with timed("pg"):
+            tracker = progress_store.start(valid_request_id(request.headers.get("x-request-id")))
+            tracker.set("received")
             m = pg_model(request)
             response.headers["X-Model-Version"] = m.model_version
             response.headers["X-Model-Name"] = "PG ketqua"
@@ -132,7 +144,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 except Exception as e:
                     log.error("PG image model load failed: %s", type(e).__name__)
                     raise PredictError(503, "MODEL_NOT_LOADED", "Phần xử lý ảnh của mô hình PG chưa được nạp.")
-            return m.predict(clean, img, warns)
+            try:
+                return m.predict(clean, img, warns, progress=tracker.set)
+            finally:  # chỉ tên bước và giây, không có dữ liệu bệnh nhân
+                log.info("PG stages (s): %s", tracker.durations())
 
     def removed():
         raise PredictError(410, "ENDPOINT_REMOVED", "Mô hình cũ đã ngắt. Dùng /predict/pg.")

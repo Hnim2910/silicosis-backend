@@ -1,6 +1,13 @@
 # Thuộc tính lâm sàng đầu vào của model PG, đối chiếu với web
 
-Cập nhật: 26/11/2026. Chưa sửa mã nguồn.
+Cập nhật: 26/11/2026 (ảnh chụp lúc đối chiếu, trước bản PG-noctx).
+
+> **Tình trạng 02/12/2026** (đọc trước bảng "Tổng hợp vấn đề" ở cuối):
+> - `tinh`: mô hình hiện dùng là **PG-noctx**, không còn tỉnh; web đã bỏ ô tỉnh, backend từ chối cột này.
+> - `n1`, `n2`, `n3`: web đã đổi thành ô "Ghi rõ … khác" của `tsho`, `tcdau`, `ytodau`.
+> - `theluc`: web gửi số 1–5 (đủ giá trị 5); nhãn hiển thị chờ nhóm ML xác nhận.
+> - `A9a`, `A9b`: không hỏi, web tự chép từ `tuoinghe`, `nampx`. `A12` vẫn ẩn (gửi trống) tới khi có câu hỏi gốc.
+> - Còn mở: đơn vị của `slthuoc`, `tgdau`, `tgsut` (codebook chưa ghi), khoảng giá trị hợp lý của các ô số.
 
 **Chuẩn so sánh là model.** Danh sách trường lấy theo nhóm biến của model PG (`PAG/scripts/pag_lib.py`, `cau_hinh_chung.json` bản xuất web). Danh sách dropdown là **mọi giá trị model đã học** (hợp của 5 fold, `fold*/ma_hoa_lam_sang.json`). Tên và ý nghĩa lấy từ `data/Dataset1_DTA_Codebook.xlsx`; chỗ có dấu *(suy luận)* là codebook chưa có và mình tự suy ra.
 

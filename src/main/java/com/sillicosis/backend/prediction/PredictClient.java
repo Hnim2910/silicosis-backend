@@ -58,15 +58,28 @@ public class PredictClient {
 	 * dấu).
 	 */
 	public Outcome predict(Map<String, Object> lamSang, byte[] image, String contentType) {
+		return predict(lamSang, image, contentType, null);
+	}
+
+	/**
+	 * Như trên; {@code requestId} (không null) được gửi trong header {@code X-Request-Id} để service ghi lại bước đang
+	 * chạy, đọc bằng {@link #progress(String)}.
+	 */
+	public Outcome predict(Map<String, Object> lamSang, byte[] image, String contentType, String requestId) {
 		Result result;
 		HttpHeaders headers;
 		try {
 			var entity = restClient.post()
 				.uri("/predict/pg")
+				.headers(h -> {
+					if (requestId != null) {
+						h.set("X-Request-Id", requestId);
+					}
+				})
 				.contentType(MediaType.MULTIPART_FORM_DATA)
 				.body(multipart(lamSang, image, contentType))
 				.retrieve().onStatus(HttpStatusCode::isError, (rq, res) -> {
-				throw new PredictException(errorCode(res.getStatusCode()));
+				throw new PredictException(errorCode(res.getStatusCode(), serviceCode(res.getBody())));
 			}).toEntity(Result.class);
 			result = entity.getBody();
 			headers = entity.getHeaders();
@@ -112,6 +125,21 @@ public class PredictClient {
 		}
 	}
 
+	/**
+	 * Bước đang chạy của lượt gửi kèm {@code X-Request-Id}: received, check, ocr, features hoặc scoring; rỗng khi service
+	 * chưa có lượt đó hoặc không trả lời (tiến độ chỉ để hiển thị, lỗi không ảnh hưởng chẩn đoán).
+	 */
+	public Optional<String> progress(String requestId) {
+		try {
+			Map<?, ?> body = restClient.get().uri("/progress/{id}", requestId).retrieve().body(Map.class);
+			return body != null && body.get("stage") instanceof String s && !s.isBlank() ? Optional.of(s)
+					: Optional.empty();
+		}
+		catch (RuntimeException ex) {
+			return Optional.empty();
+		}
+	}
+
 	private MultiValueMap<String, Object> multipart(Map<String, Object> lamSang, byte[] image, String contentType) {
 		HttpHeaders jsonHeaders = new HttpHeaders();
 		jsonHeaders.setContentType(new MediaType(MediaType.TEXT_PLAIN, java.nio.charset.StandardCharsets.UTF_8));
@@ -133,11 +161,25 @@ public class PredictClient {
 		return parts;
 	}
 
-	private static String errorCode(HttpStatusCode status) {
+	private static String errorCode(HttpStatusCode status, String serviceCode) {
 		if (status.value() == 422) {
 			return PredictException.INVALID_INPUT;
 		}
+		if (status.value() == 400 && PredictException.NOT_CHEST_XRAY.equals(serviceCode)) {
+			return PredictException.NOT_CHEST_XRAY;
+		}
 		return status.is4xxClientError() ? PredictException.IMAGE_REJECTED : PredictException.UNAVAILABLE;
+	}
+
+	/** {@code code} trong phần thân lỗi của FastAPI ({"code", "message"}); null nếu không đọc được. */
+	private String serviceCode(java.io.InputStream body) {
+		try (body) {
+			Object code = jsonMapper.readValue(body.readNBytes(4096), Map.class).get("code");
+			return code instanceof String s ? s : null;
+		}
+		catch (IOException | RuntimeException ex) {
+			return null;
+		}
 	}
 
 	/** Hết thời gian chờ phản hồi; không kết nối được (kể cả hết giờ kết nối) tính là UNAVAILABLE. */

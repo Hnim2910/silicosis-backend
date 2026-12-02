@@ -1,3 +1,5 @@
+> **Lỗi thời — chỉ để tra cứu lịch sử thiết kế.** Đây là prompt/đặc tả của một giai đoạn cũ (đường dẫn `E:\Hoc hanh\...`, bảng `patients`/`visits`/`images`, mô hình cũ). Hệ thống hiện tại: xem [docs/overview.md](../overview.md).
+
 Dự án: silicosis-backend (Spring Boot 4.1.1, Java 21, Maven, Postgres, Flyway) tại `E:\Hoc hanh\silicosis-backend`. Trả lời tôi bằng tiếng Việt.
 
 ## Mục tiêu

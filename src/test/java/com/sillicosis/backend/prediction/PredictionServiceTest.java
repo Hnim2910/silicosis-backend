@@ -126,7 +126,7 @@ class PredictionServiceTest {
 
 	@Test
 	void timeoutIsSavedAsFailedOtherErrorsAreNot() {
-		when(predictClient.predict(any(), any(), any())).thenThrow(new PredictException(PredictException.TIMEOUT));
+		when(predictClient.predict(any(), any(), any(), any())).thenThrow(new PredictException(PredictException.TIMEOUT));
 		PredictionResponse r = service(true).create(user.getId(), new PredictionRequest(null, Map.of("ho", "Co")),
 				null);
 		assertThat(r.status()).isEqualTo(PredictionStatus.FAILED);
@@ -136,7 +136,7 @@ class PredictionServiceTest {
 
 		org.mockito.Mockito.clearInvocations(predictionRepository);
 		org.mockito.Mockito.doThrow(new PredictException(PredictException.UNAVAILABLE))
-			.when(predictClient).predict(any(), any(), any());
+			.when(predictClient).predict(any(), any(), any(), any());
 		assertThatThrownBy(() -> service(true).create(user.getId(),
 				new PredictionRequest(null, Map.of("ho", "Co")), null))
 			.isInstanceOfSatisfying(ApiException.class, e -> {
@@ -144,6 +144,22 @@ class PredictionServiceTest {
 				assertThat(e.getCode()).isEqualTo("PREDICT_UNAVAILABLE");
 			});
 		verify(predictionRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	void notChestXrayFromServiceIsA400WithItsOwnCode() {
+		ApiException e = PredictionService.failure(PredictException.NOT_CHEST_XRAY);
+		assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(e.getCode()).isEqualTo("NOT_CHEST_XRAY");
+		assertThat(e.getMessage()).contains("không phải phim X-quang phổi");
+	}
+
+	@Test
+	void progressIsNeverAskedFromTheModelForUnknownRequests() {
+		PredictionService service = service(true);
+		assertThat(service.progress(user.getId(), "khong-ton-tai-123")).isEmpty();
+		assertThat(service.progress(user.getId(), null)).isEmpty();
+		verify(predictClient, never()).progress(any());
 	}
 
 	@Test

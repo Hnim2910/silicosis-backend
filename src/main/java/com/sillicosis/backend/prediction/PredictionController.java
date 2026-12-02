@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -49,9 +50,17 @@ public class PredictionController {
 			+ " Chạy model rồi lưu; lỗi service vẫn trả 201 với status FAILED. Không có gì để chẩn đoán → 400 EMPTY_SUBMISSION")
 	public ResponseEntity<PredictionResponse> create(@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestPart(value = "data", required = false) PredictionRequest data,
-			@RequestPart(value = "file", required = false) MultipartFile file) {
-		PredictionResponse created = predictionService.create(userId(jwt), data, file);
+			@RequestPart(value = "file", required = false) MultipartFile file,
+			@RequestHeader(value = "X-Request-Id", required = false) String requestId) {
+		PredictionResponse created = predictionService.create(userId(jwt), data, file, requestId);
 		return ResponseEntity.created(URI.create("/api/predictions/" + created.id())).body(created);
+	}
+
+	@GetMapping("/progress/{requestId}")
+	@Operation(summary = "Tiến độ thật của lượt chẩn đoán đang chạy (mã gửi trong header X-Request-Id của POST). Trả"
+			+ " {stage}: received, check, ocr, features, scoring; null khi chưa có, đã xong hoặc không phải của bạn")
+	public ProgressResponse progress(@AuthenticationPrincipal Jwt jwt, @PathVariable String requestId) {
+		return new ProgressResponse(predictionService.progress(userId(jwt), requestId).orElse(null));
 	}
 
 	@GetMapping
@@ -90,6 +99,10 @@ public class PredictionController {
 	@Operation(summary = "Xoá mềm lượt chẩn đoán")
 	public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
 		predictionService.delete(userId(jwt), id);
+	}
+
+	/** Bước đang chạy; null khi chưa có thông tin. */
+	public record ProgressResponse(String stage) {
 	}
 
 	private static Pageable pageable(int page, int size) {

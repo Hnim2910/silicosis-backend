@@ -1,3 +1,5 @@
+> **Lỗi thời — chỉ để tra cứu lịch sử thiết kế.** Đây là prompt/đặc tả của một giai đoạn cũ (đường dẫn `E:\Hoc hanh\...`, bảng `patients`/`visits`/`images`, mô hình cũ). Hệ thống hiện tại: xem [docs/overview.md](../overview.md).
+
 # Prompt: service dự đoán (FastAPI) + nối với backend
 
 Hai bước, đưa lần lượt cho cùng một phiên Claude Code mở ở `E:\Hoc hanh\silicosis-backend`. Xong bước 1 và chạy ổn thì mới đưa bước 2.

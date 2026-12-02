@@ -2,12 +2,16 @@ package com.sillicosis.backend.prediction;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -48,6 +52,9 @@ public class PredictionService {
 	/** Số cột tối đa của {@code lamSang} (mô hình PG có khoảng 120 cột đầu vào). */
 	static final int MAX_FIELDS = 200;
 
+	/** Mục "đang chạy" bị bỏ quên lâu hơn mức này (quá xa PREDICT_TIMEOUT) thì bị dọn. */
+	private static final Duration IN_FLIGHT_TTL = Duration.ofMinutes(10);
+
 	private final PredictionRepository predictionRepository;
 
 	private final UserRepository userRepository;
@@ -66,11 +73,54 @@ public class PredictionService {
 
 	private final Clock clock;
 
+	/** Mã yêu cầu hợp lệ: chuỗi ngắn gồm chữ, số, gạch ngang (web dùng UUID). */
+	private static final Pattern REQUEST_ID = Pattern.compile("^[A-Za-z0-9-]{8,64}$");
+
+	/** Lượt đang chạy: mã yêu cầu → người gửi, để chỉ người gửi đọc được tiến độ. Xoá khi xong (và dọn mục bỏ quên). */
+	private final Map<String, InFlight> inFlight = new ConcurrentHashMap<>();
+
+	private record InFlight(UUID userId, Instant started) {
+	}
+
 	/**
 	 * Tạo lượt chẩn đoán cho chính người gửi: kiểm tra đầu vào, làm sạch ảnh, gọi model rồi lưu. Giới tính và năm
 	 * sinh trong hồ sơ được chép vào {@code lamSang} (ghi đè giá trị client gửi nếu hồ sơ đã có).
 	 */
 	public PredictionResponse create(UUID actorId, PredictionRequest req, MultipartFile file) {
+		return create(actorId, req, file, null);
+	}
+
+	/** Như trên; {@code requestId} (tuỳ chọn) cho phép người gửi hỏi tiến độ thật qua {@link #progress}. */
+	public PredictionResponse create(UUID actorId, PredictionRequest req, MultipartFile file, String requestId) {
+		String trackId = requestId != null && REQUEST_ID.matcher(requestId).matches() ? requestId : null;
+		if (trackId != null) {
+			Instant now = clock.instant();
+			inFlight.values().removeIf(f -> f.started().isBefore(now.minus(IN_FLIGHT_TTL)));
+			inFlight.put(trackId, new InFlight(actorId, now));
+		}
+		try {
+			return doCreate(actorId, req, file, trackId);
+		}
+		finally {
+			if (trackId != null) {
+				inFlight.remove(trackId);
+			}
+		}
+	}
+
+	/**
+	 * Bước đang chạy của lượt gửi kèm {@code requestId}, chỉ cho người gửi lượt đó. Mã lạ, của người khác hoặc đã xong
+	 * đều trả rỗng (không phân biệt, để không lộ mã nào đang chạy).
+	 */
+	public Optional<String> progress(UUID actorId, String requestId) {
+		InFlight f = requestId == null ? null : inFlight.get(requestId);
+		if (f == null || !f.userId().equals(actorId)) {
+			return Optional.empty();
+		}
+		return predictClient.progress(requestId);
+	}
+
+	private PredictionResponse doCreate(UUID actorId, PredictionRequest req, MultipartFile file, String requestId) {
 		User user = activeUser(actorId);
 		if (!props.predict().enabled()) {
 			throw disabled();
@@ -96,7 +146,7 @@ public class PredictionService {
 			p.setImageSha256(image.sha256());
 		}
 		long started = System.nanoTime();
-		runModel(p, image == null ? null : image.bytes());
+		runModel(p, image == null ? null : image.bytes(), requestId);
 		p.setDurationMs(elapsedMs(started));
 
 		String storageKey = null;
@@ -147,7 +197,7 @@ public class PredictionService {
 			}
 		}
 		if (readable) {
-			runModel(p, bytes);
+			runModel(p, bytes, null);
 		}
 		else {
 			p.applyFailure(PredictException.IMAGE_UNREADABLE);
@@ -200,9 +250,9 @@ public class PredictionService {
 	// ---------- Nội bộ ----------
 
 	/** Kết quả → SUCCESS; hết giờ chờ → FAILED PREDICT_TIMEOUT; lỗi khác → {@link ApiException}, không ghi gì. */
-	private void runModel(Prediction p, byte[] image) {
+	private void runModel(Prediction p, byte[] image, String requestId) {
 		try {
-			p.applySuccess(predictClient.predict(p.getLamSang(), image, p.getImageContentType()));
+			p.applySuccess(predictClient.predict(p.getLamSang(), image, p.getImageContentType(), requestId));
 		}
 		catch (PredictException ex) {
 			if (!PredictException.TIMEOUT.equals(ex.getCode())) {
@@ -218,6 +268,8 @@ public class PredictionService {
 		return switch (code) {
 			case PredictException.INVALID_INPUT -> ApiException.badRequest(code,
 					"Mô hình không nhận được thông tin lâm sàng đã nhập. Vui lòng kiểm tra lại các ô rồi gửi lại.");
+			case PredictException.NOT_CHEST_XRAY -> ApiException.badRequest(code,
+					"Ảnh không phải phim X-quang phổi hợp lệ. Vui lòng chọn phim X-quang ngực thẳng rồi chẩn đoán lại.");
 			case PredictException.IMAGE_REJECTED -> ApiException.badRequest(code,
 					"Mô hình không đọc được ảnh X-quang này. Vui lòng chọn ảnh khác rồi gửi lại.");
 			case PredictException.BAD_RESPONSE -> new ApiException(HttpStatus.BAD_GATEWAY, code,

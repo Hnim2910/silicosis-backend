@@ -47,9 +47,20 @@ predict/.pytest_cache/
 predict/ml/new_way/mo_hinh/
 predict/**/mo_hinh/
 predict/**/*.pt
-# Model PG: chỉ commit code + MO_TA_API.md, KHÔNG commit trọng số (dữ liệu riêng tư, ~23 MB) và BioViL-T (~110 MB)
+# Model PG (thư mục hiện dùng: ml/pg/mo_hinh_PG_noctx_web): KHÔNG commit trọng số (*.pt, *.npz) và BioViL-T (~110 MB).
+# Các file *.json cấu hình trong thư mục (cau_hinh, ma_hoa_lam_sang, platt) đang được commit vì service cần để chạy và
+# kiểm tra đầu vào; nếu nhóm ML coi chúng là dữ liệu riêng tư thì gỡ khỏi git (git rm --cached) và thêm dòng chặn ở đây.
 predict/ml/pg/mo_hinh_PG_web/
 predict/**/mo_hinh_PG_web/
 predict/**/*.npz
 # Bản nén trọng số (vd ml/new_way/mo_hinh.zip ~300 MB)
 predict/**/*.zip
+
+### Tệp sinh ra khi chạy (không commit) ###
+# JVM bị sập (vd. hết RAM) ghi log ở thư mục chạy
+hs_err_pid*.log
+replay_pid*.log
+# Kết quả đo ngưỡng nhận diện ảnh X-quang (D:/DoAn/handoff/xray-check), giữ ngoài repo
+ket_qua/
+# Phiếu kết quả PDF tải từ web: có thể chứa thông tin bệnh nhân
+SilicoCare-*.pdf

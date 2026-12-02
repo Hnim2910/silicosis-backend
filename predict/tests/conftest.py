@@ -47,11 +47,23 @@ def client_no_model(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def client_pg_only(tmp_path_factory):
-    """Service với mô hình PG nạp từ ml/pg (phần ảnh nạp lười)."""
+    """Service với mô hình PG nạp từ ml/pg (phần ảnh nạp lười). Ảnh test là ảnh giả (không có phổi) nên tắt bước
+    nhận diện phim X-quang; bước này được test riêng (client_pg_xray_check, test_xray_check.py)."""
     if not HAS_PG:
         pytest.skip("không có trọng số PG")
-    app = create_app(Settings(pg_dir=PG_DIR,
-                              device=os.environ.get("TEST_DEVICE", "auto"), preload_pg_image=False, max_upload_mb=1))
+    app = create_app(Settings(pg_dir=PG_DIR, device=os.environ.get("TEST_DEVICE", "auto"), preload_pg_image=False,
+                              max_upload_mb=1, check_xray=False))
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(scope="session")
+def client_pg_xray_check():
+    """Như client_pg_only nhưng bật bước nhận diện phim X-quang (mặc định của service)."""
+    if not (HAS_PG and HAS_BIOVIL):
+        pytest.skip("không có trọng số PG hoặc BioViL-T")
+    app = create_app(Settings(pg_dir=PG_DIR, device=os.environ.get("TEST_DEVICE", "auto"), preload_pg_image=False,
+                              max_upload_mb=1))
     with TestClient(app) as c:
         yield c
 

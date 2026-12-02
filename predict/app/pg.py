@@ -16,9 +16,12 @@ import importlib.util
 import math
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from PIL import Image
+
+from . import xray_check
 
 PREDICT_DIR = Path(__file__).resolve().parents[1]
 MAX_TEXT = 500
@@ -148,7 +151,8 @@ def check_noctx(mh) -> dict[str, float]:
 
 
 class PG:
-    def __init__(self, pg_dir: str, biovil_path: str, device: str = "auto", weights: str = WEIGHTS):
+    def __init__(self, pg_dir: str, biovil_path: str, device: str = "auto", weights: str = WEIGHTS,
+                 check_xray: bool = True):
         self.dir = resolve_dir(pg_dir)
         cfg_path = self.dir / weights / "cau_hinh_chung.json"
         self.model_version = hashlib.sha256(cfg_path.read_bytes()).hexdigest()[:12]
@@ -159,6 +163,7 @@ class PG:
         self.nguong = check_noctx(self.mh)
         self.schema = PGSchema(self.mh.folds)
         self.biovil = resolve_dir(biovil_path)
+        self.check_xray = check_xray  # từ chối ảnh không phải phim X-quang phổi (app/xray_check.py)
         self._lock = threading.Lock()
 
     @property
@@ -180,20 +185,50 @@ class PG:
         with self._lock:
             self._ensure_image()
 
-    def predict(self, lam_sang: dict, anh: Image.Image | None = None, warns: list[dict] | None = None) -> dict:
+    def predict(self, lam_sang: dict, anh: Image.Image | None = None, warns: list[dict] | None = None,
+                progress: Callable[[str], None] | None = None) -> dict:
         """Kèm ảnh: ngoài điểm ghép còn trả
         - xac_suat_lam_sang: cùng mô hình chạy không kèm ảnh (đúng như một lượt chỉ lâm sàng), so với nguong_lam_sang;
         - xac_suat_anh: THỬ NGHIỆM, cùng mô hình chạy với ảnh và bỏ trống toàn bộ lâm sàng. Mô hình chưa học kiểu đầu vào
           này, không có ngưỡng, chưa được kiểm chứng.
-        Ảnh chỉ xử lý một lần (OCR + tách phổi mất ~12 giây); hai điểm phụ dùng lại đặc trưng ảnh, thêm ~0,2 giây."""
+        Ảnh chỉ xử lý một lần (OCR + tách phổi mất ~12 giây); hai điểm phụ dùng lại đặc trưng ảnh, thêm ~0,2 giây.
+        Trước đó ảnh được kiểm tra có phải phim X-quang phổi không (xray_check, dùng chung kết quả tách phổi với mô
+        hình); không phải -> PredictError 400 NOT_CHEST_XRAY.
+        `progress(tên_bước)` được gọi khi bắt đầu từng bước: check, ocr, features, scoring (app/progress.py)."""
+        note = progress or (lambda _stage: None)
         xs_ls = xs_anh = None
+        extra_warnings: list[str] = []
+        if anh is not None and self.check_xray:
+            note("check")
+            xray_check.reject_colour(anh)  # ảnh màu: loại ngay, không chờ khoá, không tách phổi
         with self._lock:
             if anh is None:
+                note("scoring")
                 r = self.mh.du_doan(lam_sang)
             else:
                 self._ensure_image()
                 real = self.mh._xu_ly_anh
-                feats = real(anh)
+                cache = xray_check.SegmentCache(real._segment)
+                real._segment = cache  # thuộc tính của instance che method của lớp, gỡ ra ở finally
+                text_boxes = real._text_boxes
+
+                def timed_text_boxes(*args, **kwargs):  # bước dò chữ trên phim
+                    note("ocr")
+                    return text_boxes(*args, **kwargs)
+
+                real._text_boxes = timed_text_boxes
+                # BioViL-T chạy khi bắt đầu trích đặc trưng; hook gỡ ở finally, không đụng gói ml/pg
+                hook = real.enc.register_forward_pre_hook(lambda *_: note("features"))
+                try:
+                    note("check")
+                    if self.check_xray:
+                        extra_warnings = xray_check.check(self._xla.doc_anh_xam(anh), cache)
+                    feats = real(anh)
+                finally:
+                    hook.remove()
+                    del real._segment
+                    del real._text_boxes
+                note("scoring")
                 self.mh._xu_ly_anh = lambda _anh: feats  # du_doan gọi lại bước xử lý ảnh: trả kết quả đã có
                 try:
                     r = self.mh.du_doan(lam_sang, anh=anh)
@@ -206,6 +241,6 @@ class PG:
             nhom=r["nhom"], nguong=r["nguong"], bao_nguy_co=r["bao_nguy_co"],
             xac_suat_lam_sang=xs_ls, nguong_lam_sang=self.nguong["khong_phim"] if xs_ls is not None else None,
             xac_suat_anh=xs_anh,
-            chu_y_vung=r["chu_y_vung"], qa_anh=r["qa_anh"], canh_bao=r["canh_bao"],
+            chu_y_vung=r["chu_y_vung"], qa_anh=r["qa_anh"], canh_bao=[*r["canh_bao"], *extra_warnings],
             canh_bao_dau_vao=warns or [], disclaimer=r["disclaimer"], experimental=r["experimental"],
             mo_hinh=r["mo_hinh"], model_name=MODEL_NAME, model_version=self.model_version)

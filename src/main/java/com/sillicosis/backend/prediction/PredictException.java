@@ -19,6 +19,9 @@ class PredictException extends RuntimeException {
 
 	static final String IMAGE_UNREADABLE = "PREDICT_IMAGE_UNREADABLE";
 
+	/** FastAPI trả 400 code NOT_CHEST_XRAY: ảnh hoàn toàn không phải phim X-quang phổi (predict/app/xray_check.py). */
+	static final String NOT_CHEST_XRAY = "NOT_CHEST_XRAY";
+
 	/** FastAPI trả 422: dữ liệu lâm sàng sai (mã phân loại lạ, không phải số…). */
 	static final String INVALID_INPUT = "PREDICT_INVALID_INPUT";
 

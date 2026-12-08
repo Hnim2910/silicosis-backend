@@ -1,0 +1,97 @@
+# SilicoCare — chạy toàn bộ hệ thống bằng Docker (demo / production nhỏ).
+#
+# Yêu cầu: hai repo nằm cạnh nhau (silicosis-backend/ và sillicosis-web/), trọng số mô hình đã chép vào
+# silicosis-backend/predict/ml/pg/ (xem README). Chạy trong thư mục deploy/:
+#   cp .env.example .env    # rồi điền các giá trị bắt buộc
+#   docker compose up -d --build
+# Mở http://localhost (hoặc cổng HTTP_PORT). Chỉ Nginx mở cổng ra ngoài; Postgres, backend, service AI, web nằm trong
+# mạng nội bộ của compose.
+
+name: silicocare
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-silicocare}
+      POSTGRES_USER: ${DB_USER:-silicocare}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Đặt DB_PASSWORD trong deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  predict:
+    build: ../predict
+    image: silicocare-predict
+    restart: unless-stopped
+    environment:
+      DEVICE: cpu
+      PRELOAD_PG_IMAGE: "true"
+      CHECK_XRAY: ${CHECK_XRAY:-true}
+    volumes:
+      # Trọng số mô hình (không có trong git, không đóng vào image)
+      - ${PG_WEIGHTS_DIR:-../predict/ml/pg/mo_hinh_PG_noctx_web}:/app/ml/pg/mo_hinh_PG_noctx_web:ro
+      - ${BIOVIL_FILE:-../predict/ml/pg/biovil_t_image_model_proj_size_128.pt}:/app/ml/pg/biovil_t_image_model_proj_size_128.pt:ro
+
+  backend:
+    build: ..
+    image: silicocare-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      predict:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-silicocare}
+      DB_USER: ${DB_USER:-silicocare}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Đặt JWT_SECRET (>= 32 ký tự) trong deploy/.env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Đặt ADMIN_EMAIL trong deploy/.env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Đặt ADMIN_PASSWORD trong deploy/.env}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-SilicoCare <no-reply@silicocare.local>}
+      PREDICT_ENABLED: "true"
+      PREDICT_BASE_URL: http://predict:8001
+      PREDICT_TIMEOUT: ${PREDICT_TIMEOUT:-90s}
+      APP_STORAGE_IMAGES_DIR: /data/images
+      # Đứng sau Nginx: đọc X-Forwarded-* để nhận đúng địa chỉ và giao thức người dùng truy cập
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      JAVA_OPTS: ${JAVA_OPTS:--Xms128m -Xmx768m}
+    volumes:
+      - images:/data/images
+
+  web:
+    build:
+      context: ${WEB_DIR:-../../sillicosis-web}
+      args:
+        # "/" = gọi API cùng địa chỉ với web, qua Nginx (không cần CORS)
+        NEXT_PUBLIC_API_URL: /
+        NEXT_PUBLIC_PREDICTION_TIMEOUT_MS: ${NEXT_PUBLIC_PREDICTION_TIMEOUT_MS:-105000}
+    image: silicocare-web
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - web
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  pgdata:
+  images:

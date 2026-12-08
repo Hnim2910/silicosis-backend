@@ -1,4 +1,4 @@
-> **Lỗi thời — chỉ để tra cứu lịch sử thiết kế.** Đây là prompt/đặc tả của một giai đoạn cũ (đường dẫn `E:\Hoc hanh\...`, bảng `patients`/`visits`/`images`, mô hình cũ). Hệ thống hiện tại: xem [docs/overview.md](../overview.md).
+> **Lỗi thời — chỉ để tra cứu lịch sử thiết kế.** Đây là prompt/đặc tả của một giai đoạn cũ (đường dẫn `E:\Hoc hanh\...`, bảng `patients`/`visits`/`images`, mô hình cũ). Hệ thống hiện tại: xem [docs/overview_BE.md](../overview_BE.md).
 
 # Prompt: service dự đoán (FastAPI) + nối với backend
 

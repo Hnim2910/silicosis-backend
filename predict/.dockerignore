@@ -1,0 +1,12 @@
+# Trọng số không đóng vào image (gắn bằng volume khi chạy); bỏ môi trường dev và test.
+.venv
+**/__pycache__
+.pytest_cache
+tests
+.env
+.env.*
+ml/new_way
+**/*.pt
+**/*.pth
+**/*.npz
+**/*.zip

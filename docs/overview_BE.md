@@ -3,7 +3,7 @@
 > **Dành cho:** thành viên mới và người viết báo cáo đồ án. Đọc khoảng 30 phút là nắm được backend làm gì, dữ liệu
 > lưu ra sao, chạy và kiểm thử thế nào.
 > **Phạm vi:** backend Spring Boot, cơ sở dữ liệu và chức năng hệ thống phía server. Giao diện web có tài liệu riêng
-> ([`../sillicosis-web/docs/overview.md`](../../sillicosis-web/docs/overview.md)). Mô hình AI (huấn luyện, đánh giá,
+> ([`../sillicosis-web/docs/overview_FE.md`](../../sillicosis-web/docs/overview_FE.md)). Mô hình AI (huấn luyện, đánh giá,
 > lựa chọn) do tài liệu của thư mục `DO-AN` đảm nhiệm; ở đây chỉ mô tả **cách backend tích hợp** mô hình.
 > **Cập nhật:** 01/12/2026, đối chiếu với mã nguồn nhánh `pg-predict` (migration V1–V10). Code thay đổi thì **code là
 > nguồn đúng**; hãy sửa lại tài liệu này.
@@ -752,7 +752,7 @@ silicosis-backend/
 ├── pom.xml, mvnw(.cmd)              Maven + wrapper
 ├── docker-compose.yml               Postgres 17 + Mailpit cho dev
 ├── .env.example                     Mẫu biến môi trường → copy thành .env (KHÔNG commit .env)
-├── docs/                            overview.md (file này), api-auth.md, api-predictions.md, bao-cao-truong-dau-vao-pg.md
+├── docs/                            overview_BE.md (file này), api-auth.md, api-predictions.md, bao-cao-truong-dau-vao-pg.md
 │   └── lich-su/                     Prompt/đặc tả các giai đoạn cũ (image, patient, visit, predict endpoint) — lỗi thời
 ├── Claude.md                        Chỉ dẫn cho trợ lý AI (Claude Code) khi làm việc trong repo; phần bối cảnh là của giai đoạn 1
 ├── src/main/java/com/sillicosis/backend/
@@ -811,10 +811,6 @@ docker compose --env-file .env up -d      # Postgres :5432, Mailpit (SMTP :1025,
 - ⚠️ `spring-boot:run` có **devtools**: mỗi lần biên dịch lại (kể cả khi chạy `mvnw test`) backend tự khởi động lại và
   **chạy migration mới lên DB dev**. Sao lưu DB trước khi kéo code có migration mới.
 
-**Triển khai thật (gợi ý):** đóng gói `.\mvnw.cmd -DskipTests package` → `java -jar target/backend-0.0.1-SNAPSHOT.jar`
-với biến môi trường thật; PostgreSQL riêng; SMTP thật; đặt sau reverse proxy HTTPS; service AI chạy cùng máy, chỉ nghe
-`127.0.0.1`; sao lưu định kỳ DB và thư mục ảnh.
-
 **Lỗi thường gặp:**
 
 | Hiện tượng | Cách xử lý |
@@ -826,6 +822,28 @@ với biến môi trường thật; PostgreSQL riêng; SMTP thật; đặt sau r
 | Web báo lỗi CORS | Thêm origin vào `app.cors.allowed-origin-patterns` |
 | Gửi chẩn đoán báo `PREDICT_UNAVAILABLE` | Service AI chưa chạy ở `PREDICT_BASE_URL` hoặc chưa nạp mô hình (`/health`) |
 | 415 khi gửi chẩn đoán | Không phải multipart, hoặc phần `data` thiếu `type: application/json` |
+
+### 10.5. Triển khai bằng Docker (đã chạy thử ngày 08/12/2026)
+
+Toàn bộ hệ thống chạy bằng `deploy/docker-compose.yml`; hướng dẫn từng bước ở [README](../README.md) mục 6.
+
+```
+Người dùng ──► nginx :80 ──┬─ /api/**, Swagger ──► backend :8080 ──┬─► postgres :5432   (volume pgdata)
+                           │                                       ├─► predict :8001    (trọng số gắn read-only)
+                           └─ còn lại ──► web :3000 (Next.js)      └─► ảnh X-quang      (volume images)
+```
+
+| Container | Image | Dung lượng | RAM khi rảnh |
+|---|---|---|---|
+| `predict` | `silicocare-predict` (python:3.13-slim, torch CPU, PSPNet đóng sẵn) | 3,9 GB | ~0,8 GB |
+| `backend` | `silicocare-backend` (Temurin 21 JRE, build nhiều giai đoạn) | 605 MB | ~430 MB |
+| `web` | `silicocare-web` (node:22-alpine, Next.js standalone) | 340 MB | ~40 MB |
+| `postgres`, `nginx` | `postgres:17-alpine`, `nginx:1.27-alpine` | — | ~60 MB |
+
+- Chỉ **nginx** mở cổng ra ngoài. Web và API cùng địa chỉ (`NEXT_PUBLIC_API_URL=/`) nên không cần cấu hình CORS; backend đọc
+  `X-Forwarded-*` (`SERVER_FORWARD_HEADERS_STRATEGY=framework`) nên chạy đúng cả sau tunnel / reverse proxy HTTPS.
+- Cấu hình và bí mật ở `deploy/.env` (không commit). Trọng số mô hình không nằm trong image, gắn từ máy chủ.
+- HTTPS: đặt phía trước một reverse proxy có TLS hoặc dùng Cloudflare Tunnel. Sao lưu định kỳ hai volume `pgdata`, `images`.
 
 ## 11. Thử nghiệm và đánh giá
 
@@ -871,6 +889,21 @@ số PG + BioViL-T và đủ RAM.
 - Đánh giá độ chính xác của **mô hình** (AUC, độ nhạy, độ đặc hiệu, ngưỡng Youden) thuộc tài liệu của thư mục `DO-AN`.
 
 > Chỉ dùng **dữ liệu giả** khi chụp màn hình hay đưa số liệu vào báo cáo; không đưa dữ liệu bệnh nhân thật.
+
+### 11.4. Kiểm tra đầu-cuối trên bản Docker (08/12/2026)
+
+Chạy trên laptop Core i5-1135G7 (4 nhân), không GPU; dữ liệu giả và một phim X-quang ngực công khai (Wikimedia Commons,
+public domain). **20/20 kiểm tra API đạt**: cùng nguồn / sau tunnel HTTPS / nguồn lạ bị chặn; đăng ký, đăng nhập bằng SĐT,
+refresh, cập nhật hồ sơ; chẩn đoán chỉ lâm sàng và có phim; từ chối ảnh màu và ảnh xám không phải X-quang; tiến độ thật;
+xem ảnh; lịch sử; gửi OTP qua Gmail; thống kê admin; admin không đọc được lượt của bệnh nhân. Luồng giao diện (đăng nhập,
+chẩn đoán 3 bước, kết quả, xuất PDF, lịch sử, trang admin) chạy không lỗi.
+
+| Thao tác | Thời gian đo được |
+|---|---|
+| Chẩn đoán chỉ lâm sàng | 0,6 s |
+| Từ chối ảnh màu | 0,3 s |
+| Từ chối ảnh xám không phải X-quang (2 lần tách phổi) | ~22 s |
+| Chẩn đoán có phim X-quang | 27–38 s (nhận diện ảnh ~19 s, đặc trưng ảnh ~14 s, còn lại ~2 s) |
 
 ## 12. Hạn chế và hướng phát triển
 

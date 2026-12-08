@@ -1,0 +1,15 @@
+# Thư viện của service AI khi chạy trong Docker (CPU). Cùng phiên bản với requirements.txt, trừ:
+#  - torch / torchvision: Dockerfile cài bản CPU từ download.pytorch.org (requirements.txt ghim bản CUDA cu124 cho máy dev);
+#  - pytest / httpx: chỉ dùng để test.
+hi-ml-multimodal==0.2.2
+fastapi==0.121.3
+uvicorn==0.38.0
+python-multipart==0.0.27
+pillow==11.1.0
+pydantic-settings==2.14.0
+numpy==2.2.2
+pandas==2.2.3
+scipy==1.16.3
+opencv-python==4.13.0.92
+torchxrayvision==1.5.5
+rapidocr-onnxruntime==1.2.3

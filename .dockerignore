@@ -1,0 +1,16 @@
+# Chỉ cần pom.xml, mvnw, .mvn/ và src/ để build backend.
+.git
+.idea
+.vscode
+target
+predict
+deploy
+docs
+ket_qua
+*.md
+*.pdf
+*.log
+*.xlsx
+.env
+.env.*
+!.env.example

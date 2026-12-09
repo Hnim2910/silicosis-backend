@@ -63,7 +63,7 @@ Các sơ đồ viết bằng **Mermaid** (xem được trên GitHub, VS Code có
 **Bệnh bụi phổi silic** là bệnh nghề nghiệp do hít phải bụi silic (khai thác, nghiền, mài đá, xây dựng…). Bệnh tiến triển
 âm thầm, khó phát hiện sớm nếu không khám định kỳ và đọc phim X-quang chuyên khoa.
 
-**SilicoCare** là hệ thống **hỗ trợ sàng lọc** bệnh này cho **một cơ sở y tế** (không mở công khai):
+**SilicoCare** là hệ thống **hỗ trợ sàng lọc** bệnh này:
 
 - Bệnh nhân nhập thông tin lâm sàng, có thể kèm **phim X-quang ngực thẳng**.
 - Backend gọi **mô hình PG** để lấy xác suất, ngưỡng và nhãn "Có nguy cơ" / "Nguy cơ thấp", rồi lưu thành một lượt
@@ -77,9 +77,9 @@ Các sơ đồ viết bằng **Mermaid** (xem được trên GitHub, VS Code có
 | Vai trò | Là ai | Làm được gì |
 |---|---|---|
 | **Bệnh nhân** (`USER`) | Người lao động có nguy cơ phơi nhiễm. Mỗi tài khoản `USER` **chính là một hồ sơ bệnh nhân** | Quản lý hồ sơ và tiểu sử, gửi lượt chẩn đoán, xem kết quả, lịch sử, ảnh, thử lại lượt lỗi, xoá lượt |
-| **Quản trị viên** (`ADMIN`) | Người vận hành của cơ sở; **1 tài khoản** seed từ `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Quản lý tài khoản (xem, tạo bệnh nhân, khoá/mở khoá, xoá mềm), xem thống kê tổng hợp. **Không** đọc được lượt chẩn đoán, ảnh, tiểu sử (nhận 404) |
+| **Quản trị viên** (`ADMIN`) | Người vận hành hệ thống; **1 tài khoản** seed từ `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Quản lý tài khoản (xem, tạo bệnh nhân, khoá/mở khoá, xoá mềm), xem thống kê tổng hợp. **Không** đọc được lượt chẩn đoán, ảnh, tiểu sử (nhận 404) |
 
-- Không có vai trò bác sĩ / kỹ thuật viên; nhân viên y tế hỗ trợ bằng cách thao tác trên tài khoản của bệnh nhân.
+- Không có vai trò bác sĩ / kỹ thuật viên.
 - Người chưa đăng nhập chỉ dùng được đăng ký, đăng nhập, quên mật khẩu.
 - Mọi tài khoản tạo ra (tự đăng ký hoặc admin tạo) đều là `USER`. Không có API đổi vai trò.
 
@@ -227,9 +227,9 @@ Mọi endpoint (trừ `/api/auth/**`) cần header `Authorization: Bearer <acces
 
 | Mã | Chức năng | API | Quy tắc chính |
 |---|---|---|---|
-| UC01 | Đăng ký | `POST /api/auth/register` → 201 | Họ tên 2–150 ký tự; email hợp lệ, duy nhất (lưu chữ thường); SĐT di động VN tuỳ chọn, duy nhất, chuẩn hoá `0xxxxxxxxx`; mật khẩu 8–72 ký tự gồm chữ hoa, chữ thường, số, ký tự đặc biệt, không khoảng trắng. Luôn tạo `USER` + mã BN, đăng nhập luôn |
-| UC02 | Đăng nhập | `POST /api/auth/login` → 200 | Bằng **email hoặc SĐT**. Sai → 401 cùng một thông báo (không lộ tài khoản tồn tại). Sai **5 lần liên tiếp → khoá 15 phút** (423). Bị admin khoá → 403. Thành công: xoá bộ đếm, ghi `last_login_at` |
-| UC03 | Quên mật khẩu | `POST /forgot-password` (202) → `/verify-otp` (200, trả `resetToken`) → `/reset-password` (200) | OTP 6 số, hạn 5 phút, sai tối đa 5 lần, gửi lại sau 60 giây, mã mới vô hiệu mã cũ. Bước 1 **luôn trả cùng thông báo**. `resetToken` dùng 1 lần, hạn 15 phút. Đặt lại xong thu hồi mọi phiên |
+| UC01 | Đăng ký | `POST /api/auth/register` → 201 | Họ tên 2–150 ký tự; email hợp lệ, duy nhất (lưu chữ thường); SĐT di động VN tuỳ chọn, duy nhất, chuẩn hoá `0xxxxxxxxx`; mật khẩu 8–72 ký tự gồm chữ hoa, chữ thường, số, ký tự đặc biệt, không khoảng trắng. Luôn tạo `USER` + mã BN. API vẫn trả cặp token, nhưng web không dùng: thu hồi ngay refresh token, chuyển về trang đăng nhập kèm toast "Tạo tài khoản thành công" |
+| UC02 | Đăng nhập | `POST /api/auth/login` → 200 | Bằng **email hoặc SĐT**. Sai → 401 cùng một thông báo (không lộ tài khoản tồn tại). Sai **5 lần liên tiếp → khoá 15 phút** (423). Bị admin khoá → 403. Thành công: xoá bộ đếm, ghi `last_login_at`; web mở trang **Tổng quan** cho cả bệnh nhân và admin |
+| UC03 | Quên mật khẩu | `POST /forgot-password` (202) → `/verify-otp` (200, trả `resetToken`) → `/reset-password` (200) | OTP 6 số, hạn 5 phút, sai tối đa 5 lần, gửi lại sau 60 giây, mã mới vô hiệu mã cũ. Bước 1 **luôn trả cùng thông báo**. `resetToken` dùng 1 lần, hạn 15 phút. Đặt lại xong thu hồi mọi phiên; web chuyển ngay về trang đăng nhập kèm toast |
 | UC04 | Làm mới phiên / Đăng xuất | `POST /api/auth/refresh`, `POST /api/auth/logout` (204) | Refresh **xoay vòng** (cấp cặp mới, thu hồi cái cũ). Dùng lại refresh token đã thu hồi → coi là bị lộ, thu hồi mọi phiên |
 | UC05 | Hồ sơ | `GET` / `PUT /api/users/me` | `PUT` ghi đè toàn bộ; `tieuSu` không gửi thì giữ nguyên. Tiểu sử kiểm theo `TieuSu.java` (khoảng số, mã lựa chọn, chữ ≤ 500 ký tự) |
 | UC06 | Đổi mật khẩu | `PUT /api/users/me/password` (204) | Cần mật khẩu cũ; mới khác cũ; thu hồi mọi phiên |
@@ -912,7 +912,6 @@ chẩn đoán 3 bước, kết quả, xuất PDF, lịch sử, trang admin) ch�
 | Hạn chế | Ghi chú |
 |---|---|
 | Nhận diện ảnh chỉ phân biệt "có phổi / không có phổi" | Ảnh không phải X-quang phổi bị chặn (`NOT_CHEST_XRAY`), nhưng chưa phân biệt phim nghiêng, phim chụp màn hình có phổi hay phim chất lượng kém; web đã bỏ ô tick xác nhận. Bộ đo chưa có X-quang bộ phận khác, CT, MRI |
-| Không phân biệt ai thao tác | Nhân viên y tế thao tác hộ trên tài khoản bệnh nhân; hệ thống không ghi nhận người thao tác thật |
 | Không có vai trò bác sĩ, ghi chú chuyên môn | Ngoài phạm vi giai đoạn này |
 | Email bắt buộc | Quên mật khẩu chỉ qua email; bệnh nhân không có email phải nhờ admin |
 | Service AI xử lý tuần tự | Hai người gửi ảnh cùng lúc thì người sau chờ; lượt quá 45 giây thành `FAILED` |

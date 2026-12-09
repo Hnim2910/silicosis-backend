@@ -23,10 +23,9 @@
 ## 📖 1. Giới thiệu dự án (Overview)
 
 Bệnh bụi phổi silic là bệnh nghề nghiệp do hít phải bụi silic (khai thác, nghiền, mài đá, xây dựng…). Bệnh tiến triển
-âm thầm, khó phát hiện sớm nếu không khám định kỳ và đọc phim X-quang chuyên khoa, trong khi nhân lực đọc phim tại cơ sở
-y tế tuyến dưới còn hạn chế.
+âm thầm, khó phát hiện sớm nếu không khám định kỳ và đọc phim X-quang chuyên khoa.
 
-**SilicoCare** hỗ trợ cơ sở y tế sàng lọc nhanh người lao động có nguy cơ:
+**SilicoCare** hỗ trợ sàng lọc nhanh người lao động có nguy cơ:
 * **Chẩn đoán bằng AI:** bệnh nhân nhập thông tin lâm sàng (nghề nghiệp, phơi nhiễm, hút thuốc, triệu chứng, chức năng hô
   hấp, khám phổi…) và có thể kèm **phim X-quang ngực thẳng**; mô hình PG trả **tỷ lệ rủi ro**, so với ngưỡng của nhóm để
   cho nhãn **"Có nguy cơ" / "Nguy cơ thấp"**.
@@ -220,11 +219,11 @@ Khi chạy Docker: `deploy/.env` (mẫu `deploy/.env.example`). Khi dev: `.env` 
 | | `MAIL_USERNAME` / `MAIL_PASSWORD` | Tài khoản Gmail và App Password | — |
 | | `MAIL_FROM` | Tên hiển thị người gửi | `SilicoCare <địa chỉ Gmail>` |
 | **Service AI** | `PREDICT_BASE_URL` | Địa chỉ service AI | `http://localhost:8001` (Docker: `http://predict:8001`) |
-| | `PREDICT_TIMEOUT` | Thời gian chờ mô hình; quá giờ lưu "Bị lỗi" | `45s` (Docker: `90s`) |
+| | `PREDICT_TIMEOUT` | Thời gian chờ mô hình; quá giờ lưu "Bị lỗi" | `45s` |
 | | `CHECK_XRAY` | Từ chối ảnh không phải phim X-quang phổi | `true` |
 | **Lưu trữ ảnh** | `APP_STORAGE_IMAGES_DIR` | Thư mục lưu phim X-quang | `~/.silicocare/images` (Docker: volume `/data/images`) |
 | | `APP_IMAGE_MAX_UPLOAD_SIZE` | Dung lượng ảnh tối đa | `10MB` |
-| **Web (Docker)** | `NEXT_PUBLIC_PREDICTION_TIMEOUT_MS` | Thời gian trình duyệt chờ một lượt (ms) | `105000` |
+| **Web (Docker)** | `NEXT_PUBLIC_PREDICTION_TIMEOUT_MS` | Thời gian trình duyệt chờ một lượt (ms) | `60000` |
 
 ---
 

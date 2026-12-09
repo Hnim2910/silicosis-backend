@@ -63,7 +63,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-SilicoCare <no-reply@silicocare.local>}
       PREDICT_ENABLED: "true"
       PREDICT_BASE_URL: http://predict:8001
-      PREDICT_TIMEOUT: ${PREDICT_TIMEOUT:-90s}
+      PREDICT_TIMEOUT: ${PREDICT_TIMEOUT:-45s}
       APP_STORAGE_IMAGES_DIR: /data/images
       # Đứng sau Nginx: đọc X-Forwarded-* để nhận đúng địa chỉ và giao thức người dùng truy cập
       SERVER_FORWARD_HEADERS_STRATEGY: framework
@@ -77,7 +77,7 @@ services:
       args:
         # "/" = gọi API cùng địa chỉ với web, qua Nginx (không cần CORS)
         NEXT_PUBLIC_API_URL: /
-        NEXT_PUBLIC_PREDICTION_TIMEOUT_MS: ${NEXT_PUBLIC_PREDICTION_TIMEOUT_MS:-105000}
+        NEXT_PUBLIC_PREDICTION_TIMEOUT_MS: ${NEXT_PUBLIC_PREDICTION_TIMEOUT_MS:-60000}
     image: silicocare-web
     restart: unless-stopped
 

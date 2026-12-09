@@ -115,6 +115,9 @@ Email và SĐT của tài khoản đã xoá mềm được giải phóng để �
 
 Lỗi: 400 `VALIDATION_FAILED`, 409 `EMAIL_TAKEN` / `PHONE_TAKEN`.
 
+Web không tự đăng nhập sau khi đăng ký: gọi ngay `/api/auth/logout` với `refreshToken` vừa nhận để thu hồi phiên, rồi
+chuyển về trang đăng nhập.
+
 ### POST `/api/auth/login` → 200 `AuthResponse`
 
 ```json

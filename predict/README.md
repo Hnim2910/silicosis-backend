@@ -157,7 +157,7 @@ copy .env.example .env
 
 ## Model cũ đã ngắt
 
-- `app/model.py` (BioViL-T Set A, nhãn `bnn`) và `to_gray`/`to_tensor` trong `app/preprocess.py` vẫn còn trong repo nhưng không được dùng.
+- Mã của model BioViL-T Set A (nhãn `bnn`) đã xoá; `to_gray`/`to_tensor` trong `app/preprocess.py` vẫn còn nhưng chỉ test dùng.
 - Trọng số New Way cũ (`ml/new_way/mo_hinh/`) nếu còn trên máy thì không được nạp; đã nằm trong `.gitignore`.
 - Migration V7 bên Spring đã xoá mọi lượt chẩn đoán cũ (dữ liệu thử) và các cột New Way.
 

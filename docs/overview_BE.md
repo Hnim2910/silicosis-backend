@@ -753,8 +753,6 @@ silicosis-backend/
 ├── docker-compose.yml               Postgres 17 + Mailpit cho dev
 ├── .env.example                     Mẫu biến môi trường → copy thành .env (KHÔNG commit .env)
 ├── docs/                            overview_BE.md (file này), api-auth.md, api-predictions.md, bao-cao-truong-dau-vao-pg.md
-│   └── lich-su/                     Prompt/đặc tả các giai đoạn cũ (image, patient, visit, predict endpoint) — lỗi thời
-├── Claude.md                        Chỉ dẫn cho trợ lý AI (Claude Code) khi làm việc trong repo; phần bối cảnh là của giai đoạn 1
 ├── src/main/java/com/sillicosis/backend/
 │   ├── BackendApplication.java      Điểm khởi động, @EnableAsync
 │   ├── config/                      SecurityConfig, AppProperties, OpenApiConfig, ClockConfig, DelegatingErrorHandlers

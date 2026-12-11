@@ -394,7 +394,6 @@ class PredictionApiIntegrationTest {
 				stage = JsonPath.<String>read(body, "$.stage");
 			}
 			assertThat(stage).isEqualTo("ocr");
-			assertThat(LAST_REQUEST_ID.get()).isEqualTo(requestId);
 			// Người khác, mã lạ hoặc mã sai định dạng: không có thông tin, cũng không lỗi
 			authed(get("/api/predictions/progress/" + requestId), stranger, null)
 				.andExpect(status().isOk()).andExpect(jsonPath("$.stage").doesNotExist());
@@ -402,6 +401,8 @@ class PredictionApiIntegrationTest {
 				.andExpect(status().isOk()).andExpect(jsonPath("$.stage").doesNotExist());
 			authed(get("/api/predictions/progress/khong-hop-le-!"), token, null).andExpect(status().isOk());
 			running.get().andExpect(status().isCreated());
+			// Kiểm sau khi xong: lúc hỏi tiến độ, request chẩn đoán có thể chưa tới mô hình giả
+			assertThat(LAST_REQUEST_ID.get()).isEqualTo(requestId);
 		}
 		finally {
 			executor.shutdownNow();

@@ -64,3 +64,5 @@ replay_pid*.log
 ket_qua/
 # Phiếu kết quả PDF tải từ web: có thể chứa thông tin bệnh nhân
 SilicoCare-*.pdf
+# Chỉ dẫn cho trợ lý AI: giữ trên máy, không đưa vào repo
+Claude.md

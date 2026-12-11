@@ -1,0 +1,77 @@
+Table users {
+  id uuid [pk]
+  email varchar(255) [unique, not null]
+  phone varchar(20) [unique]
+  password_hash varchar(100) [not null]
+  full_name varchar(150) [not null]
+  role varchar(20) [not null]
+  enabled boolean [not null]
+  birth_date date
+  gender varchar(10)
+  code varchar(20) [unique]
+  tieu_su jsonb [not null]
+  failed_login_attempts int [not null]
+  locked_until timestamptz
+  last_login_at timestamptz
+  deleted_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table refresh_tokens {
+  id uuid [pk]
+  user_id uuid [not null]
+  token_hash varchar(64) [unique, not null]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table password_reset_otp {
+  id uuid [pk]
+  user_id uuid [not null]
+  otp_hash varchar(100) [not null]
+  expires_at timestamptz [not null]
+  attempts int [not null]
+  used boolean [not null]
+  reset_token_hash varchar(64) [unique]
+  reset_token_expires_at timestamptz
+  created_at timestamptz [not null]
+}
+
+Table predictions {
+  id uuid [pk]
+  user_id uuid [not null]
+  created_by uuid
+  exam_date date [not null]
+  lam_sang jsonb [not null]
+  image_storage_key varchar(100) [unique]
+  image_content_type varchar(30)
+  image_size_bytes bigint
+  image_width int
+  image_height int
+  image_sha256 varchar(64)
+  co_anh boolean
+  status varchar(10) [not null]
+  error_code varchar(40)
+  xac_suat "double precision"
+  xac_suat_theo_fold jsonb
+  nguong "double precision"
+  bao_nguy_co boolean
+  xac_suat_lam_sang "double precision"
+  nguong_lam_sang "double precision"
+  xac_suat_anh "double precision"
+  chu_y_vung jsonb
+  canh_bao jsonb
+  model_name varchar(100)
+  model_version varchar(64)
+  duration_ms int
+  deleted_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Ref: users.id < password_reset_otp.user_id
+Ref: users.id < predictions.user_id
+Ref: users.id < predictions.created_by
+Ref: users.id < refresh_tokens.user_id

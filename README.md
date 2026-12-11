@@ -275,10 +275,10 @@ nhóm đồ án và **không** được phân phối kèm mã nguồn.
 
 ## 👩‍💻 11. Thành viên dự án & Người hướng dẫn (Team & Mentors)
 
-* **Nhóm đồ án:** `<Tên nhóm / mã nhóm>`
-* **Thành viên:** Đỗ Trung Quân — Backend, Frontend · `<Thành viên khác — vai trò>`
-* **Email liên hệ:** `<email liên hệ>`
-* **Giảng viên hướng dẫn:** `<Họ tên giảng viên — đơn vị>`
+* **Nhóm đồ án:** `E22_Nhóm 2`
+* **Thành viên:** `Đỗ Trung Quân · Trần Nhật Minh · Ngô Vũ Minh Quý`
+* **Email liên hệ:** `quantrungdo198@gmail.com`
+* **Giảng viên hướng dẫn:** `Nguyễn Trọng Khánh`
 
 ---
 

@@ -41,7 +41,7 @@ chạy ngay):
 | --- | --- |
 | **silicosis-backend** (repo này) | Backend, service AI và cấu hình Docker chạy toàn hệ thống |
 | [sillicosis-web](https://github.com/Hnim2910/sillicosis-web) | Giao diện web (Next.js) |
-| [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02) | Nghiên cứu và huấn luyện mô hình AI (mã thí nghiệm, kết quả đánh giá) |
+| [silicosis-AI](https://github.com/Do-Trung-Quan/silicosis-AI) | Nghiên cứu và huấn luyện mô hình AI (mã thí nghiệm, kết quả đánh giá) |
 
 Muốn chạy hệ thống chỉ cần repo này và repo web; repo nghiên cứu mô hình không cần để chạy.
 

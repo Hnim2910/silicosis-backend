@@ -5,7 +5,7 @@
 > **Phạm vi:** backend Spring Boot, service AI (`predict/`), cơ sở dữ liệu và chức năng hệ thống phía server. Giao diện
 > web có tài liệu riêng ([overview_FE.md](https://github.com/Hnim2910/sillicosis-web/blob/main/docs/overview_FE.md)).
 > Việc huấn luyện, đánh giá và lựa chọn mô hình AI nằm ở repo nghiên cứu
-> [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02); ở đây chỉ mô tả **cách backend
+> [silicosis-AI](https://github.com/Do-Trung-Quan/silicosis-AI); ở đây chỉ mô tả **cách backend
 > tích hợp** mô hình.
 > **Cập nhật:** 12/2026, đối chiếu với mã nguồn nhánh `main` (migration V1–V10). Code thay đổi thì **code là nguồn
 > đúng**; hãy sửa lại tài liệu này.
@@ -889,7 +889,7 @@ Service AI (`cd predict; .venv\Scripts\python -m pytest -q`):
 - **Thời gian xử lý** mỗi lượt (`duration_ms`): trung vị, p95, theo có/không ảnh — đọc từ `GET /api/admin/stats` hoặc
   SQL trên bảng `predictions` (chỉ số tổng hợp).
 - **Tỉ lệ thành công** (`SUCCESS` / tổng) và phân bố hoạt động theo giờ, theo ngày.
-- Đánh giá độ chính xác của **mô hình** (AUC, độ nhạy, độ đặc hiệu, ngưỡng Youden) thuộc repo nghiên cứu mô hình [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02).
+- Đánh giá độ chính xác của **mô hình** (AUC, độ nhạy, độ đặc hiệu, ngưỡng Youden) thuộc repo nghiên cứu mô hình [silicosis-AI](https://github.com/Do-Trung-Quan/silicosis-AI).
 
 > Chỉ dùng **dữ liệu giả** khi chụp màn hình hay đưa số liệu vào báo cáo; không đưa dữ liệu bệnh nhân thật.
 

@@ -16,7 +16,7 @@ Mọi lượt chẩn đoán chỉ dùng mô hình PG. Các mô hình thử nghi�
 
 ### Đặt mô hình ở đâu
 
-Gói `ml/pg/` là gói xuất mô hình PG-noctx của nhóm ML (thư mục `PAG/xuat_app_pg` trong repo nghiên cứu [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02)). **Không sửa** `du_doan_pg.py`, `mo_hinh_pg.py`, `nghe.py` hay `xu_ly_anh.py`. `MoHinhPG()` tự kiểm sha256 từng file trọng số.
+Gói `ml/pg/` là gói xuất mô hình PG-noctx của nhóm ML (thư mục `PAG/xuat_app_pg` trong repo nghiên cứu [silicosis-AI](https://github.com/Do-Trung-Quan/silicosis-AI)). **Không sửa** `du_doan_pg.py`, `mo_hinh_pg.py`, `nghe.py` hay `xu_ly_anh.py`. `MoHinhPG()` tự kiểm sha256 từng file trọng số.
 
 ```
 predict/ml/pg/

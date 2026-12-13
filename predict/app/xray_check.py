@@ -20,12 +20,12 @@ Tốc độ bước 2: mỗi lượt tách phổi (PSPNet) mất vài giây trê
 >= ROTATION_GATE) và còn trong ngân sách thời gian (RETRY_BUDGET_S) mới thử xoay 90°/270°, mỗi hướng 1 lần tách phổi, không
 thử âm bản. Đo trên 50 phim xoay và 87 ảnh khác: mọi phim xoay đều qua cổng, 82% ảnh khác bị loại ngay sau 2 lần tách phổi.
 
-Ngưỡng đo ngày 01/12/2026 bằng D:/DoAn/handoff/xray-check (400 phim thật của bộ dữ liệu đồ án + 400 biến thể: ám màu,
+Ngưỡng đo ngày 01/12/2026 bằng bộ công cụ đo riêng, không đưa vào repo (400 phim thật của bộ dữ liệu đồ án + 400 biến thể: ám màu,
 âm bản, thu nhỏ, nén mạnh, cắt mép, có viền; 87 ảnh không phải X-quang: ảnh chụp, ảnh xám, chữ, nhiễu, giao diện):
   - phim thật: mỗi lá phổi chiếm >= 5,3% ảnh, độ chắc trung bình trong phổi >= 0,77;
   - ảnh khác: lá phổi "thấy được" lớn nhất có độ chắc <= 0,69 (lá còn lại <= 0,68% ảnh).
 Với MIN_FRAC = 0,02 và MIN_CONF = 0,72: chặn 87/87 ảnh không phải X-quang, chặn nhầm 0/750 phim thật và biến thể.
-Không dùng luật màu: phim chụp lại bằng điện thoại bị ám màu sẽ bị chặn nhầm.
+Số liệu trên áp dụng cho bước 2 (phổi). Bước 1 (màu) là luật riêng, xem đánh đổi ở trên.
 """
 from __future__ import annotations
 

@@ -4,7 +4,7 @@ Service FastAPI nội bộ. Backend Spring gọi nó để sàng lọc bụi ph�
 
 > **Công cụ hỗ trợ sàng lọc, không thay thế bác sĩ.** Kết quả là xác suất kèm ngưỡng sàng lọc và nhãn "Có nguy cơ" / "Nguy cơ thấp".
 
-Mô hình New Way (`/predict/clinical`, `/predict/clinical-image`) **đã bỏ**: mọi lượt chẩn đoán chỉ dùng PG.
+Mọi lượt chẩn đoán chỉ dùng mô hình PG. Các mô hình thử nghiệm trước đó đã bị bỏ (xem mục "Route đã bỏ" bên dưới).
 
 ## Mô hình PG
 
@@ -12,26 +12,28 @@ Mô hình New Way (`/predict/clinical`, `/predict/clinical-image`) **đã bỏ**
 - Kiến trúc: Graph Transformer gồm 6 vùng phổi trên ảnh, 6 nhóm lâm sàng và 1 nút tổng hợp. Bản **noctx**: nút tỉnh bị tắt (`cau_hinh_chung.json` → `bien_the.use_ctx = false`), `tinh` gửi lên bị bỏ qua kèm cảnh báo.
 - Đầu ra là **xác suất đã hiệu chỉnh** (Platt: chỉnh để con số gần với tỉ lệ thật), lấy trung bình 5 mô hình fold × 3 seed.
 - **Ngưỡng theo nhóm** (`cau_hinh_chung.json` → `nguong`, quy tắc Youden chọn trên dev): có phim **0,1627**, không phim **0,0631**. `bao_nguy_co = xac_suat ≥ nguong`. Service từ chối nạp gói còn dùng tỉnh hoặc thiếu ngưỡng.
-- `ml/pg/MO_TA_API.md` là mô tả của bản cũ (còn tỉnh, chưa có ngưỡng); phần ngưỡng và tỉnh lấy theo README này.
+- `ml/pg/MO_TA_API.md` là tài liệu sinh tự động kèm gói mô hình, viết cho bản có dùng tỉnh và chưa có ngưỡng. Chỉ dùng nó để tra **danh sách giá trị của từng trường** (mục 4); phần ngưỡng và tỉnh lấy theo README này.
 
 ### Đặt mô hình ở đâu
 
-Gói `ml/pg/` là bản chép nguyên `PAG\xuat_app_pg`. **Không sửa** `du_doan_pg.py`, `mo_hinh_pg.py`, `nghe.py` hay `xu_ly_anh.py`. `MoHinhPG()` tự kiểm sha256 từng file trọng số.
+Gói `ml/pg/` là gói xuất mô hình PG-noctx của nhóm ML (thư mục `PAG/xuat_app_pg` trong repo nghiên cứu [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02)). **Không sửa** `du_doan_pg.py`, `mo_hinh_pg.py`, `nghe.py` hay `xu_ly_anh.py`. `MoHinhPG()` tự kiểm sha256 từng file trọng số.
 
 ```
 predict/ml/pg/
-├── du_doan_pg.py, mo_hinh_pg.py, nghe.py, xu_ly_anh.py, requirements.txt, MO_TA_API.md   (có trong git)
-├── biovil_t_image_model_proj_size_128.pt   ~110 MB, BioViL-T gốc, chỉ cần khi gửi ảnh   (KHÔNG có trong git)
-└── mo_hinh_PG_noctx_web/                   dữ liệu riêng tư                               (KHÔNG có trong git)
-    ├── cau_hinh_chung.json
-    └── fold0 … fold4/  (seed0-2.pt, ma_hoa_anh.npz, ma_hoa_lam_sang.json, platt.json, cau_hinh.json)
+├── du_doan_pg.py, mo_hinh_pg.py, nghe.py, xu_ly_anh.py, requirements.txt, MO_TA_API.md   (mã của gói, trong git)
+├── mo_hinh_PG_noctx_web/                   trọng số PG-noctx, ~28 MB                      (trong git)
+│   ├── cau_hinh_chung.json
+│   └── fold0 … fold4/  (seed0-2.pt, ma_hoa_anh.npz, ma_hoa_lam_sang.json, platt.json, cau_hinh.json)
+└── biovil_t_image_model_proj_size_128.pt   ~105 MB, BioViL-T gốc của Microsoft            (KHÔNG trong git, tự tải)
 ```
 
-Trên máy mới, chép các file sau vào đúng chỗ trong sơ đồ trên:
-- `mo_hinh_PG_noctx_web/` từ bản xuất PG-noctx của team ML;
-- file BioViL-T từ `Data DGCNN\Pre-train BioViL-T\`.
+Trọng số PG chỉ gồm tham số mô hình và thống kê chuẩn hoá (trung bình, độ lệch, PCA), **không chứa dữ liệu bệnh nhân**, nên đã được đưa vào git để clone về là chạy được.
 
-Phần tách phổi (PSPNet) do `torchxrayvision` tự tải về `~/.torchxrayvision` ở lần đầu. Máy không có mạng thì chép sẵn thư mục đó.
+Hai file lớn còn lại không nằm trong git, đều tải tự động:
+- **BioViL-T** (~105 MB, vượt giới hạn 100 MB của GitHub): chạy `python scripts/download_biovil.py` (tải từ Hugging Face `microsoft/BiomedVLP-BioViL-T`, kiểm sha256, đã có thì bỏ qua). Dockerfile gọi sẵn lệnh này lúc build. Chỉ cần khi gửi ảnh; lâm sàng thì không cần.
+- **PSPNet tách phổi** (~273 MB): do `torchxrayvision` tự tải về `~/.torchxrayvision` ở lần đầu (Dockerfile tải sẵn lúc build). Máy không có mạng thì chép sẵn thư mục đó.
+
+File `ml/pg/kiem_tra.py` là script đối chiếu trên máy huấn luyện, cần dữ liệu huấn luyện không có trong repo, nên **không chạy được** ở đây; service không dùng nó.
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -40,12 +42,9 @@ Phần tách phổi (PSPNet) do `torchxrayvision` tự tải về `~/.torchxrayv
 | `BIOVIL_PATH` | `ml/pg/biovil_t_image_model_proj_size_128.pt` | File BioViL-T gốc |
 | `PRELOAD_PG_IMAGE` | `true` | `true`: nạp phần xử lý ảnh (PSPNet + BioViL-T + OCR) lúc khởi động. `false`: nạp ở lần gửi ảnh đầu tiên. Nạp lỗi thì PG chỉ lâm sàng vẫn chạy |
 | `CHECK_XRAY` | `true` | `true`: từ chối ảnh hoàn toàn không phải phim X-quang phổi (`400 NOT_CHEST_XRAY`), xem `app/xray_check.py`. Chỉ tắt khi test bằng ảnh giả |
-
 | `DEVICE` | `auto` | `auto` (cuda nếu có) / `cpu` / `cuda` |
 | `MAX_UPLOAD_MB` | `10` | Dung lượng ảnh tối đa |
 | `MAX_CLINICAL_KB` | `64` | Dung lượng JSON lâm sàng tối đa |
-
-Biến cũ `MODEL_PATH`, `THRESHOLD`, `NEW_WAY_DIR`, `PRELOAD_IMAGE_MODEL` không còn được dùng; `.env` cũ còn các biến đó vẫn chạy (bị bỏ qua).
 
 `app/pg.py` nạp gói PG tách riêng (không thêm `ml/pg` vào `sys.path` chung), để file `nghe.py` của gói không đụng module khác. Test `test_pg_isolated_import` kiểm chuyện này.
 
@@ -110,14 +109,14 @@ Response (số ví dụ):
 Lỗi ảnh:
 - `400 INVALID_IMAGE`: ảnh hỏng, hoặc gửi phần `file` rỗng;
 - `400 UNSUPPORTED_FORMAT`;
-- `400 NOT_CHEST_XRAY`: ảnh không phải phim X-quang phổi. **Bước 1 (vài mili giây, trước cả khi chờ lượt khác): ảnh có hơn 5% điểm ảnh mang màu rõ (chênh kênh màu > 30) bị loại ngay.** Bước 2: kiểm tra ngay sau bước tách phổi PSPNet (dùng chung kết quả với mô hình, không tốn thêm thời gian): chặn khi không thấy rõ lá phổi nào (lá phổi "thấy rõ" = chiếm ≥ 2% ảnh và độ chắc trung bình ≥ 0,72), kể cả sau khi thử xoay 90°/270°. Để ảnh sai bị loại nhanh: lượt đầu chạy 2 lần tách phổi (ảnh và ảnh đảo, dùng chung với mô hình); chỉ khi xác suất lá phổi cao nhất ≥ 0,3 và chưa mất quá 15 giây mới thử xoay, mỗi hướng 1 lần tách phổi (không thử âm bản). Log `xray check: not a chest X-ray … PSPNet runs` ghi số lần chạy. Phổi nhỏ, lệch, một bên mờ/mất vẫn được chẩn đoán; phim xoay ngang được nhận kèm cảnh báo. Ngưỡng đo ngày 01/12/2026 trên 400 phim thật + 400 biến thể và 87 ảnh không phải X-quang (`D:/DoAn/handoff/xray-check`): chặn 87/87, chặn nhầm 0/750;
+- `400 NOT_CHEST_XRAY`: ảnh không phải phim X-quang phổi. **Bước 1 (vài mili giây, trước cả khi chờ lượt khác): ảnh có hơn 5% điểm ảnh mang màu rõ (chênh kênh màu > 30) bị loại ngay.** Bước 2: kiểm tra ngay sau bước tách phổi PSPNet (dùng chung kết quả với mô hình, không tốn thêm thời gian): chặn khi không thấy rõ lá phổi nào (lá phổi "thấy rõ" = chiếm ≥ 2% ảnh và độ chắc trung bình ≥ 0,72), kể cả sau khi thử xoay 90°/270°. Để ảnh sai bị loại nhanh: lượt đầu chạy 2 lần tách phổi (ảnh và ảnh đảo, dùng chung với mô hình); chỉ khi xác suất lá phổi cao nhất ≥ 0,3 và chưa mất quá 15 giây mới thử xoay, mỗi hướng 1 lần tách phổi (không thử âm bản). Log `xray check: not a chest X-ray … PSPNet runs` ghi số lần chạy. Phổi nhỏ, lệch, một bên mờ/mất vẫn được chẩn đoán; phim xoay ngang được nhận kèm cảnh báo. Ngưỡng được đo trên 400 phim thật + 400 biến thể và 87 ảnh không phải X-quang: chặn 87/87, chặn nhầm 0/750 (bộ ảnh đo không đưa vào repo);
 - `400 FILE_TOO_LARGE`.
 
 Lỗi nạp mô hình:
 - `503 MODEL_NOT_LOADED`: PG chưa nạp được;
 - cũng trả `503 MODEL_NOT_LOADED` khi gửi ảnh mà phần xử lý ảnh chưa nạp được, ví dụ thiếu file BioViL-T.
 
-Route đã bỏ trả `410 ENDPOINT_REMOVED`: `/predict` (model cũ BioViL-T Set A, nhãn `bnn`), `/predict/clinical`, `/predict/clinical-image` (New Way), `/health/pg`, `/schema/pg` (nay là `/health`, `/schema`).
+Route đã bỏ trả `410 ENDPOINT_REMOVED`, để client cũ biết đường chuyển: `/predict`, `/predict/clinical`, `/predict/clinical-image` (các mô hình thử nghiệm trước, nay chỉ dùng `/predict/pg`), `/health/pg` và `/schema/pg` (nay là `/health` và `/schema`).
 
 ### Hướng dẫn cho phía web (form PG)
 
@@ -141,25 +140,22 @@ với mô hình (`sillicosis-web/src/constants/clinicalFields.ts`).
 
 ## Cài đặt & chạy
 
+Chạy cả hệ thống bằng Docker thì xem [README gốc](../README.md); phần này chỉ cho chạy riêng service AI (dev).
+
 ```powershell
 cd predict
-# Kế thừa torch đã cài sẵn trên máy (tránh tải lại ~2.5 GB).
-python -m venv --system-site-packages .venv
-# Máy mới chưa có torch thì bỏ --system-site-packages; requirements.txt sẽ cài torch cu124.
+python -m venv .venv
+# Máy đã có sẵn torch thì dùng `python -m venv --system-site-packages .venv` để khỏi tải lại ~2.5 GB.
+# requirements.txt ghim torch bản CUDA cu124; máy không có GPU vẫn chạy được (DEVICE=cpu) nhưng tải nặng hơn.
 .\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python scripts\download_biovil.py     # tải BioViL-T (~105 MB), chỉ cần khi gửi ảnh
 copy .env.example .env
 .\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
 
 - Sau khi chạy, mở `http://127.0.0.1:8001/docs` để thử API.
-- Service chỉ bind `127.0.0.1`, không bật CORS và không xác thực, vì chỉ backend Spring gọi tới nó.
+- Khi chạy dev, service bind `127.0.0.1`; trong Docker nó chỉ nằm trong mạng nội bộ của compose. Service không bật CORS và không xác thực, vì chỉ backend Spring gọi tới nó, **không được mở ra Internet**.
 - `MoHinhPG()` được nạp **một lần** lúc khởi động. Nếu nạp lỗi, service vẫn chạy nhưng `/schema` và `/predict/pg` trả 503.
-
-## Model cũ đã ngắt
-
-- Mã của model BioViL-T Set A (nhãn `bnn`) đã xoá; `to_gray`/`to_tensor` trong `app/preprocess.py` vẫn còn nhưng chỉ test dùng.
-- Trọng số New Way cũ (`ml/new_way/mo_hinh/`) nếu còn trên máy thì không được nạp; đã nằm trong `.gitignore`.
-- Migration V7 bên Spring đã xoá mọi lượt chẩn đoán cũ (dữ liệu thử) và các cột New Way.
 
 ## Riêng tư
 
@@ -174,4 +170,4 @@ copy .env.example .env
 ```
 
 - Mọi test dùng dữ liệu giả và ảnh giả tạo bằng PIL, không dùng dữ liệu bệnh nhân thật.
-- Các test cần file mô hình sẽ tự `skip` nếu không có `ml/pg/mo_hinh_PG_noctx_web/`; test có ảnh cần thêm file BioViL-T.
+- Test dùng trọng số PG có sẵn trong repo; test có ảnh cần thêm file BioViL-T (chạy `scripts/download_biovil.py` trước), thiếu thì tự `skip`.

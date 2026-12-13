@@ -55,10 +55,10 @@ Phải có ảnh hoặc ít nhất một giá trị lâm sàng. Nếu không, re
 
 - `examDate`: để trống thì lấy ngày gửi. Không được ở tương lai, không được trước ngày sinh trong hồ sơ.
 - `lamSang`: object phẳng `{tên_cột: giá_trị}`. Tên cột và mã danh mục theo `GET /schema` của service AI (bản PG-noctx). Backend kiểm theo đó:
-  - **Cột không có trong mô hình bị từ chối**, kể cả `tinh` (mô hình mới không dùng tỉnh) và các cột cũ của New Way như `fvc`, `fev1`, `gaenler` → lỗi "Trường không có trong mô hình.".
+  - **Cột không có trong mô hình bị từ chối**, kể cả `tinh` (mô hình PG-noctx không dùng tỉnh) và các cột không thuộc mô hình như `fvc`, `fev1`, `gaenler` → lỗi "Trường không có trong mô hình.".
   - **Cột do mô hình tự tính bị từ chối:** `bmi`, `fev1_fvc`, `cviec_lv`, `pxuong_lv`, `cviec1_lv`, `cviec2_lv`.
   - Số có thể gửi dạng số hoặc chuỗi có dấu phẩy, ví dụ `"3,5"`.
-  - Cột danh mục phải là **đúng một mức** mô hình đã học, hoặc **một nhãn của tab Value Labels trong `Dataset1_DTA_Codebook.xlsx`**, viết không dấu, ví dụ `"Co"`, `"Khong"`, `"Dom mau"`. Nhãn codebook quá hiếm để mô hình học thành mức riêng (VD `"Dom mau"`, `"Khong can doi"`, `"Go vang"`) được mô hình đọc là "có ghi nhưng không nhận ra", giống lúc học. Số `1`, chuỗi `"1"` và `"1.0"` đều khớp mức `"1"`.
+  - Cột danh mục phải là **đúng một mức** mô hình đã học, hoặc **một nhãn trong codebook của bộ dữ liệu gốc** (bảng nhãn đã nhúng sẵn trong `ClinicalValidator`), viết không dấu, ví dụ `"Co"`, `"Khong"`, `"Dom mau"`. Nhãn codebook quá hiếm để mô hình học thành mức riêng (VD `"Dom mau"`, `"Khong can doi"`, `"Go vang"`) được mô hình đọc là "có ghi nhưng không nhận ra", giống lúc học. Số `1`, chuỗi `"1"` và `"1.0"` đều khớp mức `"1"`.
   - Riêng 6 cột `benhhh`, `tsnoi`, `tsngoai`, `n1`, `n2`, `n3` (tiền sử bệnh và ô "ghi rõ" của câu trả lời "Khác") nhận **cả chữ tự nhập** (≤ 500 ký tự): mô hình đọc chữ lạ là "có ghi nhưng không nhận ra".
   - Cột chữ tự do dài tối đa 500 ký tự.
   - `null` hoặc `""` nghĩa là bỏ trống. API không bắt buộc cột nào (web tự bắt buộc các câu triệu chứng chính và hút thuốc).
@@ -145,7 +145,7 @@ Ví dụ dưới đây dùng dữ liệu giả:
 | `chuYVung` | Chỉ có khi có ảnh: mức chú ý của mô hình lên 6 vùng phổi `RU RM RL LU LM LL` (phải/trái × trên/giữa/dưới), tổng = 1. **Chỉ để tham khảo, không phải bản đồ tổn thương.** Không có ảnh thì là `null` |
 | `canhBao` | Danh sách câu tiếng Việt nên hiện cho người dùng, ví dụ về chất lượng ảnh. Có thể rỗng |
 
-- Web hiển thị nhãn và % cho mọi lượt thành công. Lượt có phim hiện 3 điểm như bản New Way: điểm ảnh X-quang (`xacSuatAnh`, thử nghiệm), điểm lâm sàng (`xacSuatLamSang` so với `nguongLamSang`) và điểm ghép (`xacSuat` so với `nguong`, quyết định nhãn).
+- Web hiển thị nhãn và % cho mọi lượt thành công. Lượt có phim hiện 3 điểm: điểm ảnh X-quang (`xacSuatAnh`, thử nghiệm), điểm lâm sàng (`xacSuatLamSang` so với `nguongLamSang`) và điểm ghép (`xacSuat` so với `nguong`, quyết định nhãn).
 - `xacSuatLamSang`, `nguongLamSang`, `xacSuatAnh` là `null` với lượt không phim, và với lượt có phim tạo trước migration V9 (khi đó web chỉ hiện điểm ghép).
 - Các trường cũ `pLamSang`, `baoNguyCoLamSang`, `pAnh`, `pGhep`, `nguongGhep`, `baoNguyCoGhep`, `ketLuanCuoi` đã bỏ (migration V7). `nguongLamSang` được dùng lại từ V9 với nghĩa mới ở trên.
 - `status = FAILED` thì chỉ có `errorCode`; `xacSuat`, `nguong`, `baoNguyCo`, `xacSuatLamSang`, `nguongLamSang`, `xacSuatAnh`, `xacSuatTheoFold`, `chuYVung`, `canhBao` đều là `null`.
@@ -200,4 +200,4 @@ Ví dụ dưới đây dùng dữ liệu giả:
 - Log chỉ ghi id lượt, trạng thái, mã lỗi và thời gian xử lý. Log không ghi xác suất, giá trị lâm sàng hay nội dung ảnh.
 - Ảnh được xoá EXIF trước khi lưu. Xoá lượt chẩn đoán là xoá mềm, nên tệp ảnh vẫn được giữ cùng bản ghi.
 - `GET /{id}/image` trả header `Cache-Control: private, no-store`.
-- Migration V7 đã xoá mọi lượt chẩn đoán cũ (dữ liệu thử của New Way); V8 xoá các lượt PG chưa có ngưỡng/nhãn và bỏ `tinh` khỏi tiểu sử. Tệp ảnh cũ trên đĩa không bị xoá tự động.
+- Lịch sử schema: migration V7 chuyển sang mô hình PG và xoá các lượt thử của mô hình thử nghiệm trước đó; V8 xoá các lượt PG chưa có ngưỡng/nhãn và bỏ `tinh` khỏi tiểu sử. Tệp ảnh cũ trên đĩa không bị xoá tự động. Cơ sở dữ liệu tạo mới từ đầu không bị ảnh hưởng.

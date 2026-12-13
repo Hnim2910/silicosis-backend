@@ -9,9 +9,9 @@ Cập nhật: 26/11/2026 (ảnh chụp lúc đối chiếu, trước bản PG-no
 > - `A9a`, `A9b`: không hỏi, web tự chép từ `tuoinghe`, `nampx`. `A12` vẫn ẩn (gửi trống) tới khi có câu hỏi gốc.
 > - Còn mở: đơn vị của `slthuoc`, `tgdau`, `tgsut` (codebook chưa ghi), khoảng giá trị hợp lý của các ô số.
 
-**Chuẩn so sánh là model.** Danh sách trường lấy theo nhóm biến của model PG (`PAG/scripts/pag_lib.py`, `cau_hinh_chung.json` bản xuất web). Danh sách dropdown là **mọi giá trị model đã học** (hợp của 5 fold, `fold*/ma_hoa_lam_sang.json`). Tên và ý nghĩa lấy từ `data/Dataset1_DTA_Codebook.xlsx`; chỗ có dấu *(suy luận)* là codebook chưa có và mình tự suy ra.
+**Chuẩn so sánh là model.** Danh sách trường lấy theo nhóm biến của model PG (`PAG/scripts_v2/pag_lib.py` trong repo nghiên cứu mô hình, `cau_hinh_chung.json` bản xuất web). Danh sách dropdown là **mọi giá trị model đã học** (hợp của 5 fold, `fold*/ma_hoa_lam_sang.json`). Tên và ý nghĩa lấy từ `data/Dataset1_DTA_Codebook.xlsx`; chỗ có dấu *(suy luận)* là codebook chưa có và mình tự suy ra.
 
-Web so sánh: `sillicosis-web/src/constants/clinicalFields.ts` (nhánh `quandt/newUI`).
+Web so sánh: `sillicosis-web/src/constants/clinicalFields.ts` (repo `sillicosis-web`, nhánh `main`).
 
 **Cách đọc**
 - Loại dữ liệu có 3 loại: **ô số**, **ô text**, **dropdown**.

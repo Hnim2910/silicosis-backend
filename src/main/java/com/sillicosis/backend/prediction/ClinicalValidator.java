@@ -44,7 +44,7 @@ public class ClinicalValidator {
 			"Khong su dung");
 
 	/**
-	 * Nhãn của tab Value Labels trong Dataset1_DTA_Codebook.xlsx (dạng không dấu, như dữ liệu gốc) cho các cột danh mục
+	 * Nhãn trong bảng Value Labels của codebook bộ dữ liệu gốc (dạng không dấu, như dữ liệu gốc) cho các cột danh mục
 	 * của mô hình. Một số nhãn quá hiếm nên mô hình không học thành mức riêng (ví dụ "Dom mau", "Khong can doi"); mô
 	 * hình đọc chúng là "có ghi nhưng không nhận ra", giống lúc học, nên vẫn được nhận. Cột vùng phổi (rungt1…, vtam2…)
 	 * là kiểu {@code chu} nên không cần ở đây.

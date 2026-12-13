@@ -1,7 +1,9 @@
 # Service AI (FastAPI, mô hình PG) chạy bằng CPU. Build trong thư mục predict/: docker build -t silicocare-predict .
-# Trọng số mô hình KHÔNG nằm trong image: gắn khi chạy (deploy/docker-compose.yml):
-#   ml/pg/mo_hinh_PG_noctx_web/   (thư mục trọng số PG, ~28 MB)
-#   ml/pg/biovil_t_image_model_proj_size_128.pt   (BioViL-T, ~105 MB)
+# Trọng số mô hình nằm trong image:
+#   ml/pg/mo_hinh_PG_noctx_web/   (trọng số PG, ~28 MB, có sẵn trong repo, chép vào bằng COPY ml/pg)
+#   ml/pg/biovil_t_image_model_proj_size_128.pt   (BioViL-T, ~105 MB, tải từ Hugging Face lúc build, có kiểm sha256)
+#   PSPNet tách phổi (~273 MB): torchxrayvision tải lúc build
+# Nhờ vậy sau khi build, container chạy được mà không cần Internet.
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -26,6 +28,8 @@ RUN python -c "import torchxrayvision as xrv; xrv.baseline_models.chestx_det.PSP
 
 COPY --chown=app:app app ./app
 COPY --chown=app:app ml/pg ./ml/pg
+COPY --chown=app:app scripts ./scripts
+RUN python scripts/download_biovil.py
 
 EXPOSE 8001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \

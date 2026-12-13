@@ -1,4 +1,4 @@
-# Trọng số không đóng vào image (gắn bằng volume khi chạy); bỏ môi trường dev và test.
+# Bỏ môi trường dev và test. Trọng số PG (ml/pg/mo_hinh_PG_noctx_web) được đóng vào image; BioViL-T tải lúc build.
 .venv
 **/__pycache__
 .pytest_cache
@@ -10,3 +10,5 @@ ml/new_way
 **/*.pth
 **/*.npz
 **/*.zip
+!ml/pg/mo_hinh_PG_noctx_web/**/*.pt
+!ml/pg/mo_hinh_PG_noctx_web/**/*.npz

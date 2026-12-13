@@ -38,29 +38,27 @@ build/
 !.env.example
 
 ### Predict service (FastAPI) ###
-predict/**/*.pth
-predict/**/*.pt
 predict/.venv/
 predict/**/__pycache__/
 predict/.pytest_cache/
-# Model New Way: chỉ commit code + cấu hình, KHÔNG commit trọng số (~330 MB)
-predict/ml/new_way/mo_hinh/
-predict/**/mo_hinh/
+# Trọng số: mặc định chặn mọi file mô hình, chỉ cho phép gói PG-noctx đang chạy (predict/ml/pg/mo_hinh_PG_noctx_web,
+# ~28 MB, không chứa dữ liệu bệnh nhân) để clone về là chạy được.
+# File BioViL-T (~105 MB, vượt giới hạn 100 MB của GitHub) KHÔNG commit: tải tự động bằng
+# predict/scripts/download_biovil.py (Dockerfile gọi sẵn khi build).
+predict/**/*.pth
 predict/**/*.pt
-# Model PG (thư mục hiện dùng: ml/pg/mo_hinh_PG_noctx_web): KHÔNG commit trọng số (*.pt, *.npz) và BioViL-T (~110 MB).
-# Các file *.json cấu hình trong thư mục (cau_hinh, ma_hoa_lam_sang, platt) đang được commit vì service cần để chạy và
-# kiểm tra đầu vào; nếu nhóm ML coi chúng là dữ liệu riêng tư thì gỡ khỏi git (git rm --cached) và thêm dòng chặn ở đây.
-predict/ml/pg/mo_hinh_PG_web/
-predict/**/mo_hinh_PG_web/
 predict/**/*.npz
-# Bản nén trọng số (vd ml/new_way/mo_hinh.zip ~300 MB)
 predict/**/*.zip
+predict/**/mo_hinh/
+predict/**/mo_hinh_PG_web/
+!predict/ml/pg/mo_hinh_PG_noctx_web/**/*.pt
+!predict/ml/pg/mo_hinh_PG_noctx_web/**/*.npz
 
 ### Tệp sinh ra khi chạy (không commit) ###
 # JVM bị sập (vd. hết RAM) ghi log ở thư mục chạy
 hs_err_pid*.log
 replay_pid*.log
-# Kết quả đo ngưỡng nhận diện ảnh X-quang (D:/DoAn/handoff/xray-check), giữ ngoài repo
+# Kết quả đo ngưỡng nhận diện ảnh X-quang (thư mục làm việc cục bộ), giữ ngoài repo
 ket_qua/
 # Phiếu kết quả PDF tải từ web: có thể chứa thông tin bệnh nhân
 SilicoCare-*.pdf

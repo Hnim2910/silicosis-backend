@@ -1,39 +1,43 @@
 # SilicoCare Backend — Tài liệu tổng quan
 
-> **Dành cho:** thành viên mới và người viết báo cáo đồ án. Đọc khoảng 30 phút là nắm được backend làm gì, dữ liệu
-> lưu ra sao, chạy và kiểm thử thế nào.
-> **Phạm vi:** backend Spring Boot, cơ sở dữ liệu và chức năng hệ thống phía server. Giao diện web có tài liệu riêng
-> ([`../sillicosis-web/docs/overview_FE.md`](../../sillicosis-web/docs/overview_FE.md)). Mô hình AI (huấn luyện, đánh giá,
-> lựa chọn) do tài liệu của thư mục `DO-AN` đảm nhiệm; ở đây chỉ mô tả **cách backend tích hợp** mô hình.
-> **Cập nhật:** 01/12/2026, đối chiếu với mã nguồn nhánh `pg-predict` (migration V1–V10). Code thay đổi thì **code là
-> nguồn đúng**; hãy sửa lại tài liệu này.
+> **Dành cho:** người mới đọc dự án (thành viên mới, giảng viên, hội đồng). Đọc khoảng 30 phút là nắm được backend làm
+> gì, dữ liệu lưu ra sao, chạy và kiểm thử thế nào.
+> **Phạm vi:** backend Spring Boot, service AI (`predict/`), cơ sở dữ liệu và chức năng hệ thống phía server. Giao diện
+> web có tài liệu riêng ([overview_FE.md](https://github.com/Hnim2910/sillicosis-web/blob/main/docs/overview_FE.md)).
+> Việc huấn luyện, đánh giá và lựa chọn mô hình AI nằm ở repo nghiên cứu
+> [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02); ở đây chỉ mô tả **cách backend
+> tích hợp** mô hình.
+> **Cập nhật:** 12/2026, đối chiếu với mã nguồn nhánh `main` (migration V1–V10). Code thay đổi thì **code là nguồn
+> đúng**; hãy sửa lại tài liệu này.
+
+**Muốn chạy thử ngay:** xem [README.md](../README.md) ở thư mục gốc (Docker Compose một lệnh).
 
 Tài liệu chi tiết đi kèm: [api-auth.md](api-auth.md) (xác thực, người dùng, quản trị, thống kê, định dạng lỗi),
 [api-predictions.md](api-predictions.md) (lượt chẩn đoán), [bao-cao-truong-dau-vao-pg.md](bao-cao-truong-dau-vao-pg.md)
-(thuộc tính lâm sàng đầu vào của mô hình), [../predict/README.md](../predict/README.md) (service AI).
+(thuộc tính lâm sàng đầu vào của mô hình), [silicocare.dbml](silicocare.dbml) (sơ đồ cơ sở dữ liệu, dán vào
+<https://dbdiagram.io> để xem), [../predict/README.md](../predict/README.md) (service AI).
 
 ## Mục lục
 
-| # | Mục | Dùng cho chương báo cáo |
-|---|---|---|
-| 0 | [Ký hiệu và thuật ngữ](#0-ký-hiệu-và-thuật-ngữ) | Ký hiệu và thuật ngữ |
-| 1 | [Giới thiệu hệ thống](#1-giới-thiệu-hệ-thống) | Ch.1 Giới thiệu đề tài |
-| 2 | [Công nghệ phía backend và lưu trữ](#2-công-nghệ-phía-backend-và-lưu-trữ) | 2.2 Backend, 2.4 Hệ quản trị dữ liệu và lưu trữ |
-| 3 | [Tích hợp mô hình AI](#3-tích-hợp-mô-hình-ai-phía-backend) | 3.2 Triển khai mô hình (phần tích hợp) |
-| 4 | [Tổng quan nghiệp vụ](#4-tổng-quan-nghiệp-vụ) | 4.1 Tổng quan về nghiệp vụ |
-| 5 | [Yêu cầu chức năng](#5-yêu-cầu-chức-năng) | 4.2 Phân tích yêu cầu chức năng |
-| 6 | [Yêu cầu phi chức năng](#6-yêu-cầu-phi-chức-năng) | 4.3 Phân tích yêu cầu phi chức năng |
-| 7 | [Biểu đồ lớp](#7-biểu-đồ-lớp) | 4.4 Phân tích biểu đồ lớp |
-| 8 | [Biểu đồ tuần tự](#8-biểu-đồ-tuần-tự) | 4.5 Phân tích biểu đồ tuần tự |
-| 9 | [Thiết kế cơ sở dữ liệu](#9-thiết-kế-cơ-sở-dữ-liệu) | 4.6 Thiết kế Database |
-| 10 | [Kiến trúc và môi trường triển khai](#10-kiến-trúc-và-môi-trường-triển-khai) | 5.1 Kiến trúc hệ thống và môi trường triển khai |
-| 11 | [Thử nghiệm và đánh giá](#11-thử-nghiệm-và-đánh-giá) | 5.2 Thử nghiệm và đánh giá |
-| 12 | [Hạn chế và hướng phát triển](#12-hạn-chế-và-hướng-phát-triển) | 6.2 Hạn chế, 6.3 Hướng phát triển |
-| 13 | [Quy ước khi đóng góp](#13-quy-ước-khi-đóng-góp) | — |
-| 14 | [Tài liệu tham khảo](#14-tài-liệu-tham-khảo) | Tài liệu tham khảo |
+1. [Giới thiệu hệ thống](#1-giới-thiệu-hệ-thống)
+2. [Công nghệ phía backend và lưu trữ](#2-công-nghệ-phía-backend-và-lưu-trữ)
+3. [Tích hợp mô hình AI](#3-tích-hợp-mô-hình-ai-phía-backend)
+4. [Tổng quan nghiệp vụ](#4-tổng-quan-nghiệp-vụ)
+5. [Yêu cầu chức năng](#5-yêu-cầu-chức-năng)
+6. [Yêu cầu phi chức năng](#6-yêu-cầu-phi-chức-năng)
+7. [Biểu đồ lớp](#7-biểu-đồ-lớp)
+8. [Biểu đồ tuần tự](#8-biểu-đồ-tuần-tự)
+9. [Thiết kế cơ sở dữ liệu](#9-thiết-kế-cơ-sở-dữ-liệu)
+10. [Kiến trúc và môi trường triển khai](#10-kiến-trúc-và-môi-trường-triển-khai)
+11. [Thử nghiệm và đánh giá](#11-thử-nghiệm-và-đánh-giá)
+12. [Hạn chế và hướng phát triển](#12-hạn-chế-và-hướng-phát-triển)
+13. [Quy ước khi đóng góp](#13-quy-ước-khi-đóng-góp)
+14. [Tài liệu tham khảo](#14-tài-liệu-tham-khảo)
+
+Mục [Ký hiệu và thuật ngữ](#0-ký-hiệu-và-thuật-ngữ) ngay bên dưới giải thích các từ dùng xuyên suốt tài liệu.
 
 Các sơ đồ viết bằng **Mermaid** (xem được trên GitHub, VS Code có extension Mermaid, hoặc dán vào
-<https://mermaid.live> để xuất ảnh PNG/SVG cho báo cáo).
+<https://mermaid.live> để xuất ảnh PNG/SVG).
 
 ---
 
@@ -160,8 +164,7 @@ chiếm ≥ 2% ảnh và độ chắc trung bình ≥ 0,72), kể cả sau khi t
 2 lần tách phổi thay vì 6); phổi nhỏ, lệch, một bên mờ hay mất
 vẫn được chẩn đoán (đặc điểm của bệnh nhân), phim xoay ngang được nhận kèm cảnh báo. Ngưỡng đo ngày 01/12/2026 trên 400
 phim thật của bộ dữ liệu đồ án + 400 biến thể (ám màu, âm bản, thu nhỏ, nén, cắt mép, có viền) và 87 ảnh không phải
-X-quang: chặn 87/87, chặn nhầm 0/750. Không dùng luật màu vì phim chụp lại bằng điện thoại bị ám màu sẽ bị chặn nhầm.
-Công cụ đo: `D:/DoAn/handoff/xray-check`.
+X-quang: chặn 87/87, chặn nhầm 0/750 (số liệu của bước 2; bộ ảnh và công cụ đo không đưa vào repo).
 
 Đặc tả cột lâm sàng: [bao-cao-truong-dau-vao-pg.md](bao-cao-truong-dau-vao-pg.md) và `predict/ml/pg/MO_TA_API.md`.
 
@@ -709,11 +712,11 @@ Chỉ mục: `(user_id, exam_date DESC, created_at DESC)` và `(exam_date DESC, 
 | File | Nội dung |
 |---|---|
 | `V1__init_auth.sql` | `users`, `refresh_tokens`, `password_reset_otp`; bảng giai đoạn đầu `images`, `patients`, `visits` |
-| `V2`, `V3` | `predictions` của mô hình cũ / bổ sung cột New Way |
+| `V2`, `V3` | `predictions` của các mô hình thử nghiệm đầu tiên (nay đã bỏ) |
 | `V4__predictions_merge_visits_images.sql` | Gộp `visits` + `images` + `predictions` thành bảng `predictions` một dòng mỗi lượt |
 | `V5__merge_patients_into_users.sql` | Gộp `patients` vào `users` (giữ mã BN), sequence thành `user_code_seq` |
 | `V6__users_tieu_su.sql` | Thêm `users.tieu_su` (JSONB), bỏ các cột hồ sơ cũ |
-| `V7__predictions_pg.sql` | Chuyển sang mô hình PG: xoá lượt cũ (dữ liệu thử), bỏ cột New Way, thêm `xac_suat`, `xac_suat_theo_fold`, `chu_y_vung`, `canh_bao` |
+| `V7__predictions_pg.sql` | Chuyển sang mô hình PG: xoá lượt cũ (dữ liệu thử), bỏ cột của mô hình trước, thêm `xac_suat`, `xac_suat_theo_fold`, `chu_y_vung`, `canh_bao` |
 | `V8__predictions_pg_nguong.sql` | PG-noctx: bỏ tỉnh khỏi tiểu sử, thêm `nguong`, `bao_nguy_co` + ràng buộc nhãn khớp ngưỡng (xoá lượt PG chưa có ngưỡng) |
 | `V9__predictions_diem_thanh_phan.sql` | Thêm `xac_suat_lam_sang`, `nguong_lam_sang`, `xac_suat_anh` cho lượt có phim |
 | `V10__admin_stats.sql` | `users.last_login_at`, `predictions.duration_ms`, chỉ mục thống kê theo thời gian |
@@ -803,8 +806,8 @@ docker compose --env-file .env up -d      # Postgres :5432, Mailpit (SMTP :1025,
 
 - Flyway tự tạo/nâng schema; `AdminSeeder` tạo admin. Swagger: <http://localhost:8080/swagger-ui.html> (bấm
   **Authorize**, dán `accessToken`). Hộp thư OTP: <http://localhost:8025>.
-- Service AI (tuỳ chọn): `cd predict` → tạo venv, cài `requirements.txt`, chép trọng số mô hình, chạy
-  `python -m uvicorn app.main:app --host 127.0.0.1 --port 8001`; kiểm tra <http://127.0.0.1:8001/health>. Không chạy
+- Service AI (tuỳ chọn): `cd predict` → tạo venv, cài `requirements.txt`, chạy `python scripts/download_biovil.py`
+  (tải BioViL-T ~105 MB; trọng số PG đã có sẵn trong repo), rồi chạy `python -m uvicorn app.main:app --host 127.0.0.1 --port 8001`; kiểm tra <http://127.0.0.1:8001/health>. Không chạy
   service AI thì gửi chẩn đoán trả `503 PREDICT_UNAVAILABLE`.
 - ⚠️ `spring-boot:run` có **devtools**: mỗi lần biên dịch lại (kể cả khi chạy `mvnw test`) backend tự khởi động lại và
   **chạy migration mới lên DB dev**. Sao lưu DB trước khi kéo code có migration mới.
@@ -827,20 +830,20 @@ Toàn bộ hệ thống chạy bằng `deploy/docker-compose.yml`; hướng dẫ
 
 ```
 Người dùng ──► nginx :80 ──┬─ /api/**, Swagger ──► backend :8080 ──┬─► postgres :5432   (volume pgdata)
-                           │                                       ├─► predict :8001    (trọng số gắn read-only)
+                           │                                       ├─► predict :8001    (trọng số trong image)
                            └─ còn lại ──► web :3000 (Next.js)      └─► ảnh X-quang      (volume images)
 ```
 
 | Container | Image | Dung lượng | RAM khi rảnh |
 |---|---|---|---|
-| `predict` | `silicocare-predict` (python:3.13-slim, torch CPU, PSPNet đóng sẵn) | 3,9 GB | ~0,8 GB |
+| `predict` | `silicocare-predict` (python:3.13-slim, torch CPU, trọng số PG + BioViL-T + PSPNet đóng sẵn) | 3,9 GB | ~0,8 GB |
 | `backend` | `silicocare-backend` (Temurin 21 JRE, build nhiều giai đoạn) | 605 MB | ~430 MB |
 | `web` | `silicocare-web` (node:22-alpine, Next.js standalone) | 340 MB | ~40 MB |
 | `postgres`, `nginx` | `postgres:17-alpine`, `nginx:1.27-alpine` | — | ~60 MB |
 
 - Chỉ **nginx** mở cổng ra ngoài. Web và API cùng địa chỉ (`NEXT_PUBLIC_API_URL=/`) nên không cần cấu hình CORS; backend đọc
   `X-Forwarded-*` (`SERVER_FORWARD_HEADERS_STRATEGY=framework`) nên chạy đúng cả sau tunnel / reverse proxy HTTPS.
-- Cấu hình và bí mật ở `deploy/.env` (không commit). Trọng số mô hình không nằm trong image, gắn từ máy chủ.
+- Cấu hình và bí mật ở `deploy/.env` (không commit). Trọng số PG (~28 MB) có sẵn trong repo và được chép vào image `predict`; file BioViL-T (~105 MB) và PSPNet được tải lúc build, nên lần build đầu cần Internet và sau đó container chạy không cần mạng.
 - HTTPS: đặt phía trước một reverse proxy có TLS hoặc dùng Cloudflare Tunnel. Sao lưu định kỳ hai volume `pgdata`, `images`.
 
 ## 11. Thử nghiệm và đánh giá
@@ -862,14 +865,16 @@ Chạy: `.\mvnw.cmd test` (Docker phải đang chạy; Testcontainers dựng Pos
 | `PhoneNumbersTest`, `StrongPasswordTest` | Unit (tham số hoá) | Quy tắc SĐT Việt Nam, mật khẩu mạnh |
 | `BackendApplicationTests` | Khói | Ngữ cảnh Spring khởi động với Flyway V1–V10 |
 
-**Kết quả gần nhất (02/12/2026, có Docker, sau khi thêm nhận diện ảnh X-quang và tiến độ thật): 96 test, 0 lỗi, 0 bỏ
-qua.** Chạy lại trước khi đưa số liệu vào báo cáo.
+**Kết quả chạy lại ngày 13/12/2026 (cần Docker cho Testcontainers): 96 test backend, 0 lỗi, 0 bỏ qua** (`./mvnw test`).
+Chạy lại trước khi trích số liệu vào báo cáo.
 
-Service AI (`cd predict; .venv\Scripts\python -m pytest -q`): `tests/test_xray_check.py` kiểm luật nhận diện bằng PSPNet
-giả (bước màu: ảnh xám/ám nhẹ/ít điểm màu/áp phích nền trắng; bước phổi: hai phổi rõ, một phổi đủ, ca khó nhất của bộ đo,
-âm bản, phim xoay, cổng xoay, ngân sách thời gian, ảnh dẹt, nhớ kết quả tách phổi), `tests/test_progress.py` kiểm tiến độ
-(mã yêu cầu, bước chỉ đi tới, thứ tự bước khi mô hình chạy) — 30 bài đạt (02/12/2026); 2 bài chạy mô hình thật cần trọng
-số PG + BioViL-T và đủ RAM.
+Service AI (`cd predict; .venv\Scripts\python -m pytest -q`):
+- `tests/test_xray_check.py` kiểm luật nhận diện bằng PSPNet giả (bước màu: ảnh xám/ám nhẹ/ít điểm màu/áp phích nền
+  trắng; bước phổi: hai phổi rõ, một phổi đủ, ca khó nhất của bộ đo, âm bản, phim xoay, cổng xoay, ngân sách thời gian,
+  ảnh dẹt, nhớ kết quả tách phổi), `tests/test_progress.py` kiểm tiến độ (mã yêu cầu, bước chỉ đi tới, thứ tự bước khi
+  mô hình chạy), `tests/test_preprocess.py`: **39 bài đạt**, chạy nhanh (~35 giây), không cần trọng số.
+- `tests/test_pg.py` chạy mô hình PG thật bằng trọng số có sẵn trong repo; các bài có ảnh cần thêm file BioViL-T (chạy
+  `scripts/download_biovil.py` trước, thiếu thì tự bỏ qua) và RAM đủ: **39 bài đạt** (~85 giây trên CPU).
 
 ### 11.2. Kiểm thử thủ công gợi ý (dữ liệu giả)
 
@@ -884,7 +889,7 @@ số PG + BioViL-T và đủ RAM.
 - **Thời gian xử lý** mỗi lượt (`duration_ms`): trung vị, p95, theo có/không ảnh — đọc từ `GET /api/admin/stats` hoặc
   SQL trên bảng `predictions` (chỉ số tổng hợp).
 - **Tỉ lệ thành công** (`SUCCESS` / tổng) và phân bố hoạt động theo giờ, theo ngày.
-- Đánh giá độ chính xác của **mô hình** (AUC, độ nhạy, độ đặc hiệu, ngưỡng Youden) thuộc tài liệu của thư mục `DO-AN`.
+- Đánh giá độ chính xác của **mô hình** (AUC, độ nhạy, độ đặc hiệu, ngưỡng Youden) thuộc repo nghiên cứu mô hình [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02).
 
 > Chỉ dùng **dữ liệu giả** khi chụp màn hình hay đưa số liệu vào báo cáo; không đưa dữ liệu bệnh nhân thật.
 
@@ -927,16 +932,16 @@ chẩn đoán 3 bước, kết quả, xuất PDF, lịch sử, trang admin) ch�
 - Lưu ảnh trên kho đối tượng (S3/MinIO) có mã hoá; sao lưu tự động.
 - Đăng nhập không cần email (OTP qua SMS), xác thực hai lớp cho admin.
 - Danh sách thu hồi access token (hoặc rút TTL) để khoá có hiệu lực ngay.
-- Triển khai container hoá toàn bộ (backend, AI, DB) và CI chạy test tự động.
+- CI chạy test tự động; đẩy image lên registry và triển khai lên máy chủ có HTTPS (hiện mới chạy bằng Docker Compose cục bộ).
 
 ## 13. Quy ước khi đóng góp
 
-- **Git:** không làm trên `main`; dùng branch riêng, commit nhỏ, chạy `./mvnw test` trước khi đẩy.
+- **Git:** làm trên branch riêng rồi gộp vào `main`, commit nhỏ, chạy `./mvnw test` trước khi đẩy. Trọng số lớn (> 100 MB) không đưa vào git, dùng script tải như `predict/scripts/download_biovil.py`.
 - **DB:** đổi schema bằng file mới `V<n+1>__mo_ta.sql`; **không sửa** migration đã chạy.
 - **API:** controller chỉ nhận/trả DTO; lỗi nghiệp vụ ném `ApiException` với `code` rõ ràng; không có quyền trả 404;
   thêm/đổi API thì cập nhật `docs/api-*.md`.
 - **Dữ liệu y tế:** không log mật khẩu, OTP, token, SĐT, họ tên, giá trị lâm sàng, điểm; không commit `.env`, mật khẩu
-  SMTP, trọng số mô hình; không đưa dữ liệu bệnh nhân thật vào seed/test.
+  SMTP; không đưa dữ liệu bệnh nhân thật vào seed/test.
 - **Trường lâm sàng** đổi thì phải khớp: `predict/ml/pg/MO_TA_API.md`, `/schema` của service AI (ClinicalValidator đọc
   từ đây), `src/constants/clinicalFields.ts` bên web.
 - Dùng chữ **"chẩn đoán"**, không dùng "dự đoán", trong text hiển thị và tài liệu.

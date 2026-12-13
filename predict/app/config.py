@@ -8,7 +8,7 @@ class Settings(BaseSettings):
                                       protected_namespaces=())
 
     device: str = "auto"  # auto | cpu | cuda
-    # Mô hình PG (chép nguyên PAG/xuat_app_pg). Trọng số trong <pg_dir>/<pg_weights> (không có trong git).
+    # Mô hình PG (chép nguyên PAG/xuat_app_pg). Trọng số trong <pg_dir>/<pg_weights> (có sẵn trong git).
     pg_dir: str = "ml/pg"
     # Thư mục trọng số trong pg_dir. Bản PG-noctx: không dùng tỉnh, có ngưỡng theo nhóm có / không phim.
     pg_weights: str = "mo_hinh_PG_noctx_web"

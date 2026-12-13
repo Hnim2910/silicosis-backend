@@ -34,8 +34,16 @@ Bệnh bụi phổi silic là bệnh nghề nghiệp do hít phải bụi silic 
 * **Bảo vệ dữ liệu y tế:** quản trị viên chỉ quản lý tài khoản và xem số liệu tổng hợp, **không** đọc được dữ liệu y tế
   của bệnh nhân; log không chứa thông tin cá nhân hay giá trị lâm sàng.
 
-Repo này gồm **backend Spring Boot** và **service AI FastAPI** (`predict/`). Giao diện web nằm ở repo
-[sillicosis-web](https://github.com/Hnim2910/sillicosis-web).
+Hệ thống gồm ba repo; **repo này chứa backend Spring Boot và service AI FastAPI** (`predict/`, kèm trọng số mô hình để
+chạy ngay):
+
+| Repo | Nội dung |
+| --- | --- |
+| **silicosis-backend** (repo này) | Backend, service AI và cấu hình Docker chạy toàn hệ thống |
+| [sillicosis-web](https://github.com/Hnim2910/sillicosis-web) | Giao diện web (Next.js) |
+| [DO-AN-TOT-NGHIEP-E22-T02](https://github.com/Do-Trung-Quan/DO-AN-TOT-NGHIEP-E22-T02) | Nghiên cứu và huấn luyện mô hình AI (mã thí nghiệm, kết quả đánh giá) |
+
+Muốn chạy hệ thống chỉ cần repo này và repo web; repo nghiên cứu mô hình không cần để chạy.
 
 ---
 
@@ -99,7 +107,8 @@ silicosis-backend/
 ├── src/test/                   # Unit test + integration test (Testcontainers, GreenMail, AI giả)
 ├── predict/                    # Service AI FastAPI (mô hình PG)
 │   ├── app/                    # main.py (API), pg.py, xray_check.py (nhận diện ảnh), progress.py (tiến độ)
-│   ├── ml/pg/                  # Gói mô hình PG (trọng số KHÔNG có trong git)
+│   ├── ml/pg/                  # Gói mô hình PG; trọng số trong mo_hinh_PG_noctx_web/ (~28 MB, có trong git)
+│   ├── scripts/                # download_biovil.py: tải file BioViL-T (~105 MB) từ Hugging Face
 │   ├── tests/
 │   └── Dockerfile
 ├── deploy/                     # docker-compose.yml chạy toàn hệ thống + nginx.conf + .env.example
@@ -117,8 +126,8 @@ silicosis-backend/
 * **Docker Engine** 24+ và **Docker Compose** v2+
 * RAM trống **≥ 6 GB** (mô hình AI chạy bằng CPU), đĩa trống ≥ 8 GB
 * Hai repo đặt cạnh nhau: `silicosis-backend/` và `sillicosis-web/`
-* **Trọng số mô hình** (xin nhóm đồ án, không có trong git): thư mục `mo_hinh_PG_noctx_web/` và file
-  `biovil_t_image_model_proj_size_128.pt`, chép vào `predict/ml/pg/`
+* **Internet ở lần build đầu:** tải thư viện, file BioViL-T (~105 MB) và trọng số tách phổi PSPNet (~273 MB). Trọng số mô
+  hình PG đã có sẵn trong repo nên không cần chép thêm gì.
 
 ### 💻 Chạy thủ công trên máy (Development)
 * **JDK** 21 (không cần cài Maven — dùng `mvnw`)
@@ -141,13 +150,7 @@ Toàn bộ hệ thống (Web, Backend, Service AI, PostgreSQL) được đóng g
    git clone https://github.com/Hnim2910/sillicosis-web.git
    ```
 
-2. **Chép trọng số mô hình** vào `silicosis-backend/predict/ml/pg/`:
-   ```text
-   predict/ml/pg/mo_hinh_PG_noctx_web/                  (thư mục, ~28 MB)
-   predict/ml/pg/biovil_t_image_model_proj_size_128.pt  (~105 MB)
-   ```
-
-3. **Cấu hình biến môi trường:**
+2. **Cấu hình biến môi trường:**
    ```bash
    cd silicosis-backend/deploy
    cp .env.example .env
@@ -155,14 +158,15 @@ Toàn bộ hệ thống (Web, Backend, Service AI, PostgreSQL) được đóng g
    Điền tối thiểu `DB_PASSWORD`, `JWT_SECRET` (≥ 32 ký tự), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, và tài khoản Gmail
    (`MAIL_USERNAME`, `MAIL_PASSWORD` = App Password) để gửi OTP quên mật khẩu.
 
-4. **Khởi chạy hệ thống:**
+3. **Khởi chạy hệ thống:**
    ```bash
    docker compose up -d --build
    ```
-   *Lần đầu build mất khá lâu (tải PyTorch và trọng số tách phổi). Flyway tự tạo schema, tài khoản quản trị được tạo từ
-   `ADMIN_EMAIL` / `ADMIN_PASSWORD` khi backend khởi động. Service AI cần khoảng 1–3 phút để nạp mô hình.*
+   *Lần đầu build mất khá lâu (tải PyTorch, file BioViL-T và trọng số tách phổi; trọng số PG được chép từ repo vào
+   image). Flyway tự tạo schema, tài khoản quản trị được tạo từ `ADMIN_EMAIL` / `ADMIN_PASSWORD` khi backend khởi động.
+   Service AI cần khoảng 1–3 phút để nạp mô hình; chờ `docker compose ps` báo `healthy` rồi mới gửi lượt chẩn đoán.*
 
-5. **Truy cập ứng dụng:**
+4. **Truy cập ứng dụng:**
    * Web: **`http://localhost`** (hoặc cổng `HTTP_PORT`)
    * Tài khoản quản trị: email / mật khẩu đã đặt trong `deploy/.env`
    * Swagger UI: `http://localhost/swagger-ui.html`
@@ -190,6 +194,7 @@ docker compose --env-file .env up -d
 cd predict
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt      # macOS/Linux: .venv/bin/python
+.venv/Scripts/python scripts/download_biovil.py              # tải BioViL-T (~105 MB), kiểm sha256
 cp .env.example .env
 .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
@@ -260,16 +265,17 @@ API REST thống nhất tại tiền tố `/api`, mọi endpoint (trừ `/api/au
    (không trả entity); lỗi nghiệp vụ ném `ApiException` với `code` rõ ràng; không có quyền thì trả `404`.
 2. **Quy tắc thay đổi Database:** Hibernate chỉ `validate`; mọi thay đổi schema phải qua **file migration Flyway mới**
    (`V<n+1>__mo_ta.sql`), không sửa migration đã chạy.
-3. **Dữ liệu y tế:** không log mật khẩu, OTP, token, SĐT, họ tên, giá trị lâm sàng hay điểm số; không commit `.env` và
-   trọng số mô hình; chỉ dùng dữ liệu giả trong test.
+3. **Dữ liệu y tế:** không log mật khẩu, OTP, token, SĐT, họ tên, giá trị lâm sàng hay điểm số; không commit `.env`, mật
+   khẩu SMTP hay dữ liệu bệnh nhân thật; chỉ dùng dữ liệu giả trong test.
 4. **Commit Code:** branch riêng (không làm trên `main`), commit nhỏ, chạy `./mvnw test` trước khi đẩy.
 
 ---
 
 ## 📜 10. Giấy phép (License)
 
-Dự án là **đồ án tốt nghiệp**, hiện chưa công bố giấy phép mã nguồn mở. Trọng số mô hình và dữ liệu huấn luyện thuộc
-nhóm đồ án và **không** được phân phối kèm mã nguồn.
+Dự án là **đồ án tốt nghiệp**, hiện chưa công bố giấy phép mã nguồn mở. Kèm theo mã nguồn là gói trọng số mô hình PG
+(~28 MB, chỉ gồm tham số mô hình và thống kê chuẩn hoá) để chạy lại hệ thống; **dữ liệu huấn luyện không được phân phối**.
+File BioViL-T là của Microsoft, tải từ Hugging Face theo giấy phép của tác giả.
 
 ---
 

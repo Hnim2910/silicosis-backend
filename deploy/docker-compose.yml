@@ -1,7 +1,8 @@
 # SilicoCare — chạy toàn bộ hệ thống bằng Docker (demo / production nhỏ).
 #
-# Yêu cầu: hai repo nằm cạnh nhau (silicosis-backend/ và sillicosis-web/), trọng số mô hình đã chép vào
-# silicosis-backend/predict/ml/pg/ (xem README). Chạy trong thư mục deploy/:
+# Yêu cầu: hai repo nằm cạnh nhau (silicosis-backend/ và sillicosis-web/). Trọng số mô hình đã có sẵn trong repo
+# backend; riêng BioViL-T (~105 MB) và PSPNet được tải lúc build image (cần Internet lần build đầu). Chạy trong
+# thư mục deploy/:
 #   cp .env.example .env    # rồi điền các giá trị bắt buộc
 #   docker compose up -d --build
 # Mở http://localhost (hoặc cổng HTTP_PORT). Chỉ Nginx mở cổng ra ngoài; Postgres, backend, service AI, web nằm trong
@@ -33,10 +34,6 @@ services:
       DEVICE: cpu
       PRELOAD_PG_IMAGE: "true"
       CHECK_XRAY: ${CHECK_XRAY:-true}
-    volumes:
-      # Trọng số mô hình (không có trong git, không đóng vào image)
-      - ${PG_WEIGHTS_DIR:-../predict/ml/pg/mo_hinh_PG_noctx_web}:/app/ml/pg/mo_hinh_PG_noctx_web:ro
-      - ${BIOVIL_FILE:-../predict/ml/pg/biovil_t_image_model_proj_size_128.pt}:/app/ml/pg/biovil_t_image_model_proj_size_128.pt:ro
 
   backend:
     build: ..
